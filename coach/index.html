@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상어 코칭AI 관리 (프로토타입)</title>
+<style>
+  :root {
+    --blue: #2563d9; --blue-d: #1b4fb0; --blue-l: #eaf1ff;
+    --mag: #e5097f; --mag-l: #fde8f2; --green: #0f7a45; --green-l: #e5f6ed; --orange: #c46a00; --orange-l: #fff2df;
+    --bg: #eef1f5; --line: #e1e6ec; --line2: #cfd5dd; --text: #222; --sub: #5b6370; --muted: #9aa1ab;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.5 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; color: var(--text); background: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  input, select, textarea { border: 1px solid var(--line2); border-radius: 4px; padding: 6px 9px; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-l); }
+  textarea { resize: vertical; width: 100%; }
+
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  nav { background: #1f2633; color: #cfd6e2; padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
+  nav h1 { color: #fff; font-size: 16px; margin: 0 8px 4px; }
+  nav .sub { font-size: 12px; color: #8c96a8; margin: 0 8px 18px; }
+  nav button { text-align: left; background: none; border: 0; color: inherit; padding: 9px 12px; border-radius: 6px; }
+  nav button:hover { background: #2b3445; }
+  nav button.on { background: var(--blue); color: #fff; font-weight: 700; }
+  nav .engine { margin-top: auto; background: #2b3445; border-radius: 8px; padding: 12px; font-size: 12.5px; }
+  nav .engine b { display: block; color: #fff; margin-bottom: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8c96a8; margin-right: 6px; }
+  .dot.on { background: #2fd07a; }
+  .dot.busy { background: #ffb020; animation: blink 1s infinite; }
+  .dot.err { background: #ff5a7a; }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  main { padding: 24px 28px 40px; overflow: auto; }
+  .page { display: none; max-width: 1080px; }
+  .page.on { display: block; }
+  .page > h2 { margin: 0 0 4px; font-size: 20px; }
+  .page > p.desc { margin: 0 0 18px; color: var(--sub); }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+  .panel h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .panel h3 small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .row { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+  .row > label { color: var(--sub); font-size: 13px; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .btn { border: 1px solid var(--line2); background: #fff; padding: 6px 14px; border-radius: 4px; }
+  .btn:hover { border-color: var(--blue); color: var(--blue); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: var(--blue-d); color: #fff; }
+  .btn.danger { color: var(--mag); border-color: var(--mag); }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .note { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 14px; }
+  .note.warn { background: var(--orange-l); color: #7a4300; }
+  .note.info { background: var(--blue-l); color: var(--blue-d); }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; background: var(--bg); color: var(--sub); }
+  .pill.ok { background: var(--green-l); color: var(--green); }
+  .pill.bad { background: var(--mag-l); color: var(--mag); }
+
+  .types { display: grid; gap: 8px; }
+  .type-row { display: grid; grid-template-columns: 24px 150px 1fr 110px 30px; gap: 8px; align-items: center; }
+  .type-row input[type=checkbox] { width: 16px; height: 16px; }
+  .type-row button { border: 0; background: none; color: var(--muted); font-size: 16px; }
+  .type-row button:hover { color: var(--mag); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .convo { max-height: 340px; overflow: auto; font-size: 13px; }
+  .convo div { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .convo .c { color: #4b5563; }
+  .convo .a { color: var(--blue-d); }
+  .convo .s { color: var(--muted); font-size: 12px; }
+  .cards { display: grid; gap: 8px; max-height: 340px; overflow: auto; }
+  .card { border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+  .card.warn { border-left-color: var(--mag); }
+  .card.info { border-left-color: #19a35b; }
+  .card b { display: block; }
+  .card small { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f6f7f9; font-weight: 600; white-space: nowrap; }
+  td.err { color: var(--mag); }
+  .mono { font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+  details summary { cursor: pointer; color: var(--blue-d); }
+  .src-panel h3 input.src-title { font-weight: 700; font-size: 15px; width: 240px; }
+  .src-panel .src-id { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .src-panel .del { margin-left: auto; }
+  .pw-wrap { display: flex; gap: 6px; }
+  .pw-wrap input { flex: 1; }
+  .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #2d3442; color: #fff; padding: 8px 16px; border-radius: 4px; z-index: 10; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <h1>상어 코칭AI</h1>
+    <div class="sub">관리 페이지 · 코칭 엔진</div>
+    <button class="on" data-page="monitor">실행 모니터</button>
+    <button data-page="guide">코칭 지침</button>
+    <button data-page="conn">AI 연결</button>
+    <button data-page="source">데이터 소스</button>
+    <button data-page="log">실행 기록</button>
+    <div class="engine">
+      <b>코칭 엔진</b>
+      <div><span class="dot" id="engDot"></span><span id="engText">꺼짐</span></div>
+      <div class="help" style="color:#8c96a8">이 페이지가 열려 있는 동안 상담대화를 보고 코칭합니다.</div>
+      <button class="btn" id="btnEngine" style="margin-top:8px;width:100%">엔진 켜기</button>
+    </div>
+  </nav>
+
+  <main>
+    <!-- 실행 모니터 -->
+    <section class="page on" id="p-monitor">
+      <h2>실행 모니터</h2>
+      <p class="desc">상담대화 화면의 대화를 실시간으로 받고, 코칭 결과를 상담대화 화면의 코칭AI 영역으로 보냅니다.</p>
+      <div id="setupNote"></div>
+      <div class="grid2">
+        <div class="panel">
+          <h3>현재 대화 <small id="convoMeta"></small></h3>
+          <div class="convo" id="convo"></div>
+        </div>
+        <div class="panel">
+          <h3>보낸 코칭 카드 <small id="cardMeta"></small></h3>
+          <div class="cards" id="sentCards"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>상태</h3>
+        <div class="row"><label>식별된 고객</label><div id="stCust">-</div></div>
+        <div class="row"><label>마지막 실행</label><div id="stLast">-</div></div>
+        <div class="actions"><button class="btn" id="btnResetCall">현재 상담 코칭 초기화</button><button class="btn primary" id="btnRunNow">지금 코칭 실행</button></div>
+      </div>
+    </section>
+
+    <!-- 코칭 지침 -->
+    <section class="page" id="p-guide">
+      <h2>코칭 지침</h2>
+      <p class="desc">코칭AI가 따를 역할, 규칙, 카드 종류를 정합니다. 저장하면 다음 코칭부터 바로 적용됩니다.</p>
+      <div class="panel">
+        <h3>역할과 기본 지침</h3>
+        <textarea id="gSystem" rows="11"></textarea>
+        <div class="help">코칭AI에게 주는 기본 지시문입니다. 말투, 우선순위, 카드 길이 등을 자유롭게 적어 주세요.</div>
+      </div>
+      <div class="panel">
+        <h3>주의 · 금지 규칙</h3>
+        <textarea id="gRules" rows="5"></textarea>
+        <div class="help">반드시 지켜야 할 규칙을 한 줄에 하나씩 적어 주세요.</div>
+      </div>
+      <div class="panel">
+        <h3>코칭 카드 종류 <small>체크한 종류만 만듭니다</small></h3>
+        <div class="types" id="gTypes"></div>
+        <div class="actions" style="justify-content:flex-start"><button class="btn" id="btnAddType">+ 카드 종류 추가</button></div>
+      </div>
+      <div class="panel">
+        <h3>동작 방식</h3>
+        <div class="row"><label>반응 시점</label>
+          <select id="gTrigger">
+            <option value="cust">고객이 말할 때마다</option>
+            <option value="all">고객·상담사 누구든 말할 때마다</option>
+            <option value="manual">수동 (코칭 요청 버튼을 눌렀을 때만)</option>
+          </select></div>
+        <div class="row"><label>한 번에 최대 카드 수</label><input type="number" id="gMax" min="1" max="6" style="width:90px"></div>
+        <div class="row"><label>대기 시간</label><div><input type="number" id="gDebounce" min="0" max="10" step="0.5" style="width:90px"> 초 <div class="help">말이 연달아 입력될 때 이 시간만큼 기다렸다가 한 번에 분석합니다.</div></div></div>
+      </div>
+      <div class="actions"><button class="btn danger" id="btnGuideReset">기본값 복원</button><button class="btn primary" id="btnGuideSave">지침 저장</button></div>
+    </section>
+
+    <!-- AI 연결 -->
+    <section class="page" id="p-conn">
+      <h2>AI 연결</h2>
+      <p class="desc">코칭에 사용할 AI 제공사, 모델, API 키를 설정합니다. 제공사마다 키를 따로 저장해 두고 바꿔 가며 쓸 수 있습니다.</p>
+      <div class="note warn">API 키는 이 브라우저의 저장소에만 저장되고, 선택한 AI 제공사로 직접 요청을 보냅니다. 개인 PC에서 프로토타입 용도로만 쓰고, 공용 PC나 팀 배포에서는 서버를 통해 키를 보관해야 합니다.</div>
+      <div class="panel">
+        <h3>연결 설정</h3>
+        <div class="row"><label>AI 제공사</label><select id="cProvider"></select></div>
+        <div class="row" id="rowBase"><label>API 주소</label><div><input id="cBase" style="width:100%" autocomplete="off"><div class="help" id="baseHelp"></div></div></div>
+        <div class="row"><label>API 키</label><div><input type="password" id="cKey" style="width:100%" autocomplete="new-password" spellcheck="false"><div class="help" id="keyHelp"></div></div></div>
+        <div class="row"><label>모델</label><div>
+          <div style="display:flex;gap:8px"><input id="cModel" list="cModelList" style="flex:1" autocomplete="off"><button class="btn" id="btnModels">모델 목록 불러오기</button></div>
+          <datalist id="cModelList"></datalist><div class="help" id="modelHelp"></div></div></div>
+        <div class="row" id="rowEffort"><label>생각 깊이 (effort)</label>
+          <select id="cEffort">
+            <option value="low">low · 빠른 응답 (실시간 코칭 권장)</option>
+            <option value="medium">medium</option>
+            <option value="high">high · 깊게 분석 (느림)</option>
+          </select></div>
+        <div class="row"><label>호출 속도 제한</label><div>
+          <div style="display:flex;align-items:center;gap:8px"><span>1분에 최대</span><input id="cRpm" type="number" min="0" max="1000" step="1" style="width:90px"><span>회</span>
+            <span class="help" id="cRateNow" style="margin:0 0 0 8px"></span></div>
+          <div class="help" id="rpmHelp"></div></div></div>
+        <div class="row"><label>한도 초과 시</label><div><label><input type="checkbox" id="cRetry"> 기다렸다가 자동으로 다시 시도 (최대 3번)</label>
+          <div class="help">서버가 "잠시 후 다시"라고 알려 주면 그 시간만큼 기다립니다. 끄면 바로 오류로 끝납니다.</div></div></div>
+        <div class="row"><label>연결 상태</label><div id="cStatus"><span class="pill">확인 전</span></div></div>
+        <div class="actions"><button class="btn" id="btnTest">연결 테스트</button><button class="btn primary" id="btnConnSave">저장</button></div>
+      </div>
+    </section>
+
+    <!-- 데이터 소스 -->
+    <section class="page" id="p-source">
+      <h2>데이터 소스</h2>
+      <p class="desc">코칭AI가 정보를 찾아오는 곳입니다. 주소만 알려 주면 AI가 시스템 구조를 스스로 파악해 필요한 정보를 찾습니다.</p>
+      <div class="note info">참고자료마다 상담사 화면과 별개인 <b>별도 창</b>을 하나씩 엽니다. AI는 사람처럼 그 창의 화면만 보고 입력·클릭해서 정보를 찾습니다. 내부 코드나 데이터는 직접 보지 않습니다. 상담사가 띄워 두지 않은 화면도 조회할 수 있습니다.<br>
+        AI 도구: 창 열기(screen_open) · 화면 읽기(screen_read) · 입력(screen_type) · 클릭(screen_click, screen_click_text) · 로그인(screen_login) · 노트 저장(save_notes)</div>
+      <div class="note warn">별도 창을 여는 방법은 두 가지입니다. <b>로컬 도우미</b>를 켜면 이 PC의 브라우저로 어떤 주소든 엽니다. 끄면 이 관리 페이지 안에서 열려 코칭AI와 <b>같은 출처</b>의 화면만 다룰 수 있습니다. 어느 쪽이든 저장·등록·변경·삭제 같은 버튼은 누르지 못하게 막습니다.<br>
+        아이디·비밀번호는 이 브라우저 저장소에만 보관합니다(개인 PC 시연용). 비밀번호는 AI에게 보내지 않고, 로그인할 때 이 페이지가 직접 입력합니다.</div>
+      <div class="panel">
+        <h3>로컬 도우미 <small>다른 사이트·사내 시스템도 다루려면 켜세요</small> <span id="hlpSt" class="pill">확인 전</span></h3>
+        <div class="help" style="margin-bottom:10px">이 PC에서 실행하는 작은 프로그램입니다. 별도 브라우저 창을 띄워 참고자료 화면을 조작하므로, 코칭AI와 주소(출처)가 달라도 됩니다.
+          실행: 프로젝트의 <b>helper</b> 폴더에서 <b>도우미 실행.bat</b>을 더블클릭하세요. 별도 창을 눈으로 보려면 <b>도우미 실행 (창 보이기).bat</b>. 처음 한 번은 구성요소 설치로 시간이 걸립니다.</div>
+        <div class="row"><label>도우미 사용</label><div><label><input type="checkbox" id="hlpOn"> 켜기</label>
+          <span class="help" style="margin-left:8px">끄면 이 페이지 안의 창을 씁니다(같은 출처의 화면만 가능).</span></div></div>
+        <div class="row"><label>도우미 주소</label><div><input id="hlpUrl" style="width:100%"></div></div>
+        <div class="row"><label>연결 코드</label><div class="pw-wrap"><input id="hlpToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="도우미 창에 표시된 연결 코드"><button class="btn" id="btnHlpTokShow">보기</button></div></div>
+        <div id="hlpDetail" class="help" style="margin:-2px 0 6px 164px"></div>
+        <div class="actions"><button class="btn" id="btnHlpCheck">연결 확인</button><button class="btn primary" id="btnHlpSave">저장</button></div>
+      </div>
+      <div id="srcList"></div>
+      <div class="actions" style="justify-content:flex-start"><button class="btn" id="btnSrcAdd">+ 참고자료 추가</button></div>
+    </section>
+
+    <!-- 실행 기록 -->
+    <section class="page" id="p-log">
+      <h2>실행 기록</h2>
+      <p class="desc">코칭AI가 실행될 때마다 걸린 시간, 사용한 도구, 토큰 수, 오류를 남깁니다. 최근 50건까지 보관합니다.</p>
+      <div class="panel">
+        <table><thead><tr><th>시각</th><th>계기</th><th>모델</th><th>소요</th><th>토큰(입력/출력)</th><th>도구 호출</th><th>카드</th><th>결과</th></tr></thead><tbody id="logBody"></tbody></table>
+        <div class="actions"><button class="btn danger" id="btnLogClear">기록 지우기</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* =========================================================
+ * 상어 코칭AI — 상담대화·참고자료(상어CRM 등)와 독립된 시스템
+ *  - 상담대화(sangeo_chat_v1)를 읽고, 결과 카드를 sangeo_coach_out_v1 에 씁니다.
+ *  - 세 시스템은 같은 브라우저 저장소로만 이어집니다(같은 폴더에서 열 것).
+ *  - AI 제공사: Claude(공식 JS SDK), Google Gemini(REST), OpenAI 호환 서버(REST /chat/completions)
+ * ========================================================= */
+const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.16.0/+esm';
+const K = {
+  chat: 'sangeo_chat_v1', out: 'sangeo_coach_out_v1', status: 'sangeo_coach_status_v1', req: 'sangeo_coach_req_v1',
+  cfg: 'sangeo_coach_cfg_v1', log: 'sangeo_coach_log_v1',
+};
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hms = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 저장 불가 */ } };
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+
+/* ---------- AI 제공사 ---------- */
+const PROVIDERS = {
+  claude: { label: 'Claude (Anthropic)', model: 'claude-opus-5-5', base: '', keyPh: 'sk-ant-...',
+    keyHelp: 'Claude Console(platform.claude.com)의 API Keys 메뉴에서 발급합니다.',
+    modelHelp: 'claude-opus-5-5(기본, 가장 정확) · claude-sonnet-5-5(빠름) · claude-haiku-5-5(가장 빠르고 저렴)', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
+  gemini: { label: 'Google Gemini', model: 'gemini-3.5-flash-lite', base: 'https://generativelanguage.googleapis.com/v1beta', keyPh: 'AIza...',
+    keyHelp: 'Google AI Studio(aistudio.google.com)의 Get API key 메뉴에서 발급합니다.',
+    modelHelp: '모델 이름은 자주 바뀝니다. [모델 목록 불러오기]로 지금 쓸 수 있는 이름을 확인해 고르세요.', models: [] },
+  openai: { label: 'OpenAI 호환 (OpenAI · 사내 게이트웨이 · 로컬 모델)', model: 'gpt-5.5', base: 'https://api.openai.com/v1', keyPh: 'sk-...',
+    keyHelp: 'OpenAI는 platform.openai.com의 API keys 메뉴에서 발급합니다. 사내 게이트웨이는 담당 부서에 주소와 키를 문의하세요. 로컬 모델은 키를 비워 둬도 됩니다.',
+    modelHelp: 'OpenAI 방식(/chat/completions)을 따르는 서버면 모두 됩니다. [모델 목록 불러오기]로 이름을 확인하세요.', models: [] },
+};
+
+/* ---------- 기본 지침 ---------- */
+const DEFAULT_CFG = {
+  system: `당신은 통신사 고객센터 상담사를 실시간으로 돕는 코칭AI입니다.
+고객과 상담사의 대화를 보고, 상담사가 지금 바로 활용할 수 있는 정보를 짧은 카드로 제공합니다.
+
+- 대화에 고객 단서(이름, 생년월일, 전화번호, 고객번호)가 나오면 참고자료(고객정보 시스템 등)에서 고객을 찾아 상세 정보를 확인하세요. 조회 방법은 [참고자료 접근]을 따르세요.
+- 후보가 여러 명이면 추측하지 말고, 상담사에게 어떤 정보를 더 확인해야 하는지 카드로 알려 주세요.
+- 참고자료에서 확인한 사실만 말하고, 없는 정보는 지어내지 마세요. 금액·날짜는 화면에 나온 값을 그대로 쓰세요.
+- 카드 본문은 상담사가 3초 안에 읽을 수 있게 2~4줄로 짧게 씁니다. 추천 답변은 상담사가 그대로 읽을 수 있는 존댓말 문장으로 씁니다.
+- 방금 나온 고객의 말에 가장 필요한 카드를 우선합니다.`,
+  rules: `본인확인이 끝나기 전에는 요금·미납 등 상세정보를 고객에게 안내하라고 권하지 마세요.
+확정되지 않은 혜택이나 보상을 약속하는 멘트를 추천하지 마세요.
+고객을 탓하거나 압박하는 표현을 추천하지 마세요.`,
+  types: [
+    { on: true, name: '고객정보', desc: '식별된 고객의 핵심 정보 요약 (등급, 요금제, 미납, 약정만료 등)', level: 'info' },
+    { on: true, name: '추천답변', desc: '상담사가 지금 바로 말할 수 있는 멘트', level: 'normal' },
+    { on: true, name: '정책·근거', desc: '관련 정책과 그 근거 (근거 자료가 없으면 일반 안내 + 확인 필요 표시)', level: 'normal' },
+    { on: true, name: '업무절차', desc: '이 문의를 처리하려면 다음에 해야 할 순서', level: 'normal' },
+    { on: true, name: '주의', desc: '놓치면 안 되는 주의사항 (본인확인, 대리인, 미성년, 민원 위험 등)', level: 'warn' },
+    { on: true, name: '상품추천', desc: '고객 사용패턴에 맞는 요금제·부가서비스 제안', level: 'normal' },
+  ],
+  trigger: 'cust', maxCards: 3, debounce: 1.5,
+  provider: 'claude', effort: 'low',  // 제공사별 키·모델·주소는 cfg.prov 에
+  // 참고자료: 코칭AI에게는 주소와 (필요하면) 로그인 계정만 알려 줌. 사용법은 AI가 화면을 직접 써 보며 알아냄
+  sources: [
+    // GitHub Pages(shark-agent)에 올린 경우 기본값은 같은 계정의 상어CRM(shark-crm), 로컬에서는 같은 폴더의 CRM
+    { id: 'S1', title: '참고자료1', url: location.hostname.endsWith('github.io') ? location.origin + '/shark-crm/' : new URL('../index.html', location.href).href, user: '', pass: '', notes: '', notesAt: 0 },
+    { id: 'S2', title: '참고자료2', url: '', user: '', pass: '', notes: '', notesAt: 0 },
+  ],
+};
+DEFAULT_CFG.helper = { on: false, url: 'http://127.0.0.1:5599', token: '' };   // 로컬 도우미: 같은 출처가 아니어도 화면을 다룰 수 있게 함
+const newSource = (id, title) => ({ id, title, url: '', user: '', pass: '', notes: '', notesAt: 0 });
+function loadCfg() {
+  const saved = load(K.cfg, {});
+  const c = Object.assign({}, DEFAULT_CFG, saved);
+  // rpm: 분당 최대 호출 수(0이면 제한 없음). Gemini 무료 등급은 분당 한도가 낮아 기본 12회
+  c.prov = Object.fromEntries(Object.keys(PROVIDERS).map(k => [k, Object.assign({ apiKey: '', model: PROVIDERS[k].model, baseUrl: PROVIDERS[k].base, rpm: k === 'gemini' ? 12 : 0, retry: true }, (saved.prov || {})[k] || {})]));
+  if (saved.apiKey && !c.prov.claude.apiKey) c.prov.claude.apiKey = saved.apiKey;   // 이전 버전(Claude 전용) 설정 옮기기
+  if (saved.model && !saved.prov) c.prov.claude.model = saved.model;
+  if (!PROVIDERS[c.provider]) c.provider = 'claude';
+  if (!Array.isArray(saved.sources)) {   // 이전 버전(상어CRM 하나) 설정 옮기기. 예전 노트는 코드 조회 방식이라 버림
+    c.sources = JSON.parse(JSON.stringify(DEFAULT_CFG.sources));
+    if (saved.crmUrl) c.sources[0].url = saved.crmUrl;
+  }
+  c.helper = Object.assign({}, DEFAULT_CFG.helper, saved.helper || {});
+  c.sources = c.sources.map((x, i) => Object.assign(newSource(x.id || 'S' + (i + 1), x.title || '참고자료' + (i + 1)), x));
+  delete c.apiKey; delete c.model; delete c.useCrmCurrent; delete c.crmUrl; delete c.crmNotes; delete c.crmNotesAt;
+  return c;
+}
+let cfg = loadCfg();
+if (/search_customer|get_customer_detail/.test(cfg.system)) cfg.system = DEFAULT_CFG.system; // 이전 버전 지침 정리
+cfg.system = cfg.system.replace('상어CRM에서 고객을 찾아', '참고자료(고객정보 시스템 등)에서 고객을 찾아').replace('[상어CRM 접근]', '[참고자료 접근]');
+const saveCfg = () => store(K.cfg, cfg);
+
+/* =========================================================
+ * 1. 참고자료 접근 (별도 창 모드)
+ *  - 참고자료마다 상담사 화면과 별개인 '보이지 않는 창'을 하나씩 엽니다.
+ *  - AI는 사람처럼 화면만 씁니다: 화면 읽기 → 입력 → 클릭. 내부 코드나 데이터는 직접 보지 않습니다.
+ *  - 로그인은 저장된 아이디·비밀번호로 이 페이지가 직접 입력합니다. 비밀번호는 AI에게 보내지 않습니다.
+ *  - 저장·변경·삭제 같은 버튼은 누르지 못하게 막고, 저장소가 바뀌면 되돌립니다(읽기 전용).
+ * ========================================================= */
+const PAGE = 12000;
+const clip = (s, n = PAGE) => { s = String(s); return s.length > n ? s.slice(0, n) + `\n…(이하 ${s.length - n}자 생략)` : s; };
+const FILE_HINT = location.protocol === 'file:' ? ' (파일을 더블클릭해 연 상태에서는 브라우저가 막습니다. 로컬 서버 주소로 여세요.)' : '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const srcById = id => cfg.sources.find(s => s.id === id);
+const srcUrl = s => { try { return s.url ? new URL(s.url, location.href).href : ''; } catch (e) { return ''; } };
+const usableSources = () => cfg.sources.filter(s => srcUrl(s));
+
+/* 위험 버튼: 데이터를 바꾸거나 상담에 영향을 주는 동작은 AI가 누르지 못함 */
+const DENY = /저장|등록|수정|변경|삭제|해지|해제|전송|발송|신청|접수|처리|적용|결제|수납|납부|개통|가입하기|초기화|로그아웃|발신|걸기|전화받기|상담전환|logout|save|delete|submit order/i;
+
+/* ---------- 보이지 않는 창 ---------- */
+const frames = {};   // id → { el, url, promise, refs, stateKeys:Set, dialogs:[] }
+function frameOf(s) {
+  let f = frames[s.id];
+  if (!f) {
+    const el = document.createElement('iframe');
+    el.title = `${s.title} (코칭AI 조회용 별도 창)`; el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
+    el.style.cssText = 'position:absolute;left:-99999px;top:0;width:1280px;height:800px;border:0';
+    document.body.appendChild(el);
+    f = frames[s.id] = { el, url: '', promise: null, refs: [], stateKeys: new Set(), dialogs: [] };
+  }
+  return f;
+}
+function closeFrame(id) { const f = frames[id]; if (f) { f.el.remove(); delete frames[id]; } if (helperOn()) helperCall('/close', { id }, 5000); }
+function hookWindow(f, w) {   // 창 안의 알림창·새 창 열기를 가로채 화면이 멈추지 않게 함
+  try {
+    w.alert = m => { f.dialogs.push(`알림: ${m}`); };
+    w.confirm = m => { f.dialogs.push(`확인 요청(자동으로 '취소'): ${m}`); return false; };
+    w.prompt = m => { f.dialogs.push(`입력 요청(자동으로 '취소'): ${m}`); return null; };
+    w.open = u => { f.dialogs.push(`새 창 열기 차단: ${u}`); return null; };
+  } catch (e) { /* 무시 */ }
+}
+function openWindow(s, reload = false) {
+  const url = srcUrl(s);
+  if (!url) return Promise.reject(new Error(`${s.title}: 주소가 없습니다.`));
+  const f = frameOf(s);
+  if (f.promise && f.url === url && !reload) return f.promise;
+  f.url = url; f.refs = [];
+  const before = snapStorage();
+  f.promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${s.title} 화면을 10초 안에 열지 못했습니다. 주소를 확인하세요.`)), 10000);
+    f.el.onload = async () => {
+      clearTimeout(timer);
+      let w; try { w = f.el.contentWindow; void w.document.body; } catch (e) {
+        reject(new Error(`${s.title}이(가) 다른 출처(origin)에 있어 화면을 읽을 수 없습니다. 프로토타입에서는 코칭AI와 같은 로컬 서버에서 열어야 합니다.` + FILE_HINT)); return;
+      }
+      hookWindow(f, w);
+      await waitQuiet(w, 2500);
+      restoreStorage(before).forEach(k => f.stateKeys.add(k));   // 화면이 열리며 스스로 쓰는 항목(화면 상태)
+      resolve(w);
+    };
+    f.el.src = url;
+  });
+  f.promise.catch(() => { f.promise = null; });
+  return f.promise;
+}
+async function curWindow(s) {   // 링크로 다른 페이지로 넘어갔으면 그 창을 씀
+  const f = frameOf(s);
+  await openWindow(s);
+  const w = f.el.contentWindow;
+  if (w && w.document.readyState !== 'complete') await new Promise(r => { f.el.addEventListener('load', r, { once: true }); setTimeout(r, 5000); });
+  const w2 = f.el.contentWindow;
+  if (!w2.__coachHooked) { hookWindow(f, w2); w2.__coachHooked = true; }
+  return w2;
+}
+/** 화면 변화가 idle ms 동안 없을 때까지(최대 max ms) 기다림 */
+function waitQuiet(w, max = 2000, idle = 250) {
+  return new Promise(resolve => {
+    let t = null; const done = () => { try { mo.disconnect(); } catch (e) {} clearTimeout(t); clearTimeout(hard); resolve(); };
+    let mo; try { mo = new w.MutationObserver(() => { clearTimeout(t); t = setTimeout(done, idle); }); mo.observe(w.document, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { resolve(); return; }
+    t = setTimeout(done, idle); const hard = setTimeout(done, max);
+  });
+}
+
+/* ---------- 읽기 전용 보호: 동작 전후 저장소를 비교해 바뀐 항목은 되돌림 ---------- */
+const OWN_KEY = k => k.startsWith('sangeo_coach_') || k === K.chat;
+function snapStorage() { const m = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!OWN_KEY(k)) m[k] = localStorage.getItem(k); } return m; }
+function restoreStorage(before) {
+  const now = snapStorage(), changed = [];
+  for (const k of new Set([...Object.keys(before), ...Object.keys(now)])) {
+    if (before[k] === now[k]) continue;
+    changed.push(k);
+    if (k in before) localStorage.setItem(k, before[k]); else localStorage.removeItem(k);
+  }
+  return changed;
+}
+
+/* ---------- 화면 읽기: 보이는 글자와 조작할 수 있는 요소만 텍스트로 ---------- */
+const SKIP_TAGS = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|CANVAS|IFRAME|OBJECT|HEAD|META|LINK)$/;
+const BLOCK_DISPLAY = /^(block|flex|grid|table|table-row|table-caption|list-item|flow-root)$/;
+const norm = t => String(t || '').replace(/\s+/g, ' ').trim();
+function isShown(el, w) {
+  if (el.checkVisibility) return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, visibilityProperty: true, opacityProperty: true });
+  const cs = w.getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0;
+}
+function fieldName(el, d) {
+  let lab = el.getAttribute('aria-label') || el.placeholder || el.title || '';
+  if (!lab && el.id) { const l = d.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) lab = l.innerText; }
+  if (!lab) { const l = el.closest('label'); if (l) lab = [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' '); }
+  return norm(lab || el.name || '').slice(0, 40);
+}
+function kindOf(el, w) {
+  const t = el.tagName, type = (el.type || '').toLowerCase();
+  if (t === 'BUTTON' || (t === 'INPUT' && /^(button|submit|reset|image)$/.test(type))) return 'button';
+  if (t === 'INPUT') return type === 'checkbox' ? 'check' : type === 'radio' ? 'radio' : type === 'hidden' ? null : 'input';
+  if (t === 'TEXTAREA') return 'input';
+  if (t === 'SELECT') return 'select';
+  if (t === 'A') return 'link';
+  const role = el.getAttribute('role');
+  if (/^(button|link|tab|menuitem|option|switch)$/.test(role || '')) return 'button';
+  if (el.hasAttribute('onclick')) return 'area';
+  const cs = w.getComputedStyle(el);
+  if (cs.cursor === 'pointer' && el.parentElement && w.getComputedStyle(el.parentElement).cursor !== 'pointer') return 'area';
+  return null;
+}
+function readScreen(s, w) {
+  const f = frameOf(s), d = w.document; f.refs = [];
+  const lines = []; let cur = '';
+  const nl = () => { const t = cur.trim(); if (t && lines[lines.length - 1] !== t) lines.push(t); cur = ''; };
+  const put = t => { if (t) cur += (cur && !cur.endsWith(' ') ? ' ' : '') + t; };
+  const ref = el => { f.refs.push(el); return 'e' + f.refs.length; };
+  const walk = node => {
+    if (node.nodeType === 3) { put(norm(node.textContent)); return; }
+    if (node.nodeType !== 1 || SKIP_TAGS.test(node.tagName)) return;
+    const el = node;
+    if (!isShown(el, w)) return;
+    const cs = w.getComputedStyle(el), block = BLOCK_DISPLAY.test(cs.display);
+    if (block) nl();
+    const k = kindOf(el, w);
+    if (k === 'button' || k === 'link') {
+      const label = norm(el.innerText || el.value || el.getAttribute('aria-label') || el.title).slice(0, 50) || '(이름 없음)';
+      put(`[${ref(el)} ${k === 'link' ? '링크' : '버튼'} "${label}"${el.disabled ? ' 비활성' : ''}]`);
+    } else if (k === 'input') {
+      const pw = (el.type || '').toLowerCase() === 'password';
+      const v = pw ? (el.value ? '●●●● (가려짐)' : '') : norm(el.value).slice(0, 80);
+      put(`[${ref(el)} ${pw ? '비밀번호칸' : '입력칸'} "${fieldName(el, d)}"${v ? ` 값="${v}"` : ''}${el.readOnly ? ' 읽기전용' : ''}]`);
+    } else if (k === 'select') {
+      const opts = [...el.options].map(o => norm(o.text)).slice(0, 15).join('|');
+      put(`[${ref(el)} 선택 "${fieldName(el, d)}" 현재="${norm(el.selectedOptions[0]?.text)}" 옵션=${opts}]`);
+    } else if (k === 'check' || k === 'radio') {
+      const lab = norm(el.closest('label')?.innerText) || fieldName(el, d);
+      put(`[${ref(el)} ${k === 'check' ? '체크박스' : '라디오'} "${lab.slice(0, 40)}" ${el.checked ? '선택됨' : '선택 안 됨'}]`);
+    } else {
+      if (k === 'area') put(`[${ref(el)} 클릭영역:`);
+      for (const c of el.childNodes) walk(c);
+      if (k === 'area') put(']');
+      if (el.tagName === 'TD' || el.tagName === 'TH') put('|');
+    }
+    if (block || el.tagName === 'BR') nl();
+  };
+  walk(d.body); nl();
+  return lines.join('\n');
+}
+function screenResult(s, w, offset = 0, head = '') {
+  const f = frameOf(s);
+  const text = readScreen(s, w);
+  const off = Math.max(0, Math.floor(Number(offset) || 0));
+  const next = off + PAGE < text.length ? off + PAGE : null;
+  const dlg = f.dialogs.splice(0).map(x => `※ ${x}`).join('\n');
+  let path = ''; try { path = w.location.pathname + w.location.hash; } catch (e) { /* 무시 */ }
+  return { text: `${head ? head + '\n' : ''}${dlg ? dlg + '\n' : ''}[${s.title}] 화면 제목: ${w.document.title} · 위치: ${path}\n요소 ${f.refs.length}개 · 전체 ${text.length}자 · offset ${off} · 다음 offset: ${next ?? '없음(끝)'}\n----\n${text.slice(off, off + PAGE)}` };
+}
+
+/* ---------- 동작 ---------- */
+function refEl(s, ref) {
+  const f = frameOf(s), n = Number(String(ref || '').replace(/^e/i, ''));
+  const el = f.refs[n - 1];
+  if (!el) return { error: `요소 ${ref}을(를) 찾을 수 없습니다. screen_read로 화면을 다시 읽고 새 번호를 쓰세요.` };
+  if (!el.isConnected) return { error: `요소 ${ref}이(가) 화면에서 사라졌습니다. screen_read로 다시 읽으세요.` };
+  return { el };
+}
+async function guarded(s, w, fn) {   // 동작 실행 → 화면 안정 대기 → 저장소 되돌림 → 새 화면 반환
+  const f = frameOf(s), before = snapStorage();
+  fn();
+  await sleep(120); await waitQuiet(f.el.contentWindow || w, 2500);
+  const changed = restoreStorage(before).filter(k => !f.stateKeys.has(k));
+  const w2 = await curWindow(s);
+  const head = changed.length ? `※ 읽기 전용 보호: 데이터가 바뀌는 동작이 감지되어 되돌렸습니다(${changed.join(', ')}). 조회만 하세요.` : '';
+  return screenResult(s, w2, 0, head);
+}
+function fire(el, w, type, init = {}) {
+  const C = /^key/.test(type) ? w.KeyboardEvent : /^(input|change)$/.test(type) ? w.Event : w.MouseEvent;
+  el.dispatchEvent(new C(type, Object.assign({ bubbles: true, cancelable: true, view: w }, init)));
+}
+function setValue(el, w, v) {   // 프레임워크(React 등)도 값을 인식하도록 원래 setter로 설정
+  const proto = el.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+  el.focus(); setter ? setter.call(el, v) : (el.value = v);
+  fire(el, w, 'input'); fire(el, w, 'change');
+}
+function pressEnter(el, w) { ['keydown', 'keypress', 'keyup'].forEach(t => fire(el, w, t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13 })); }
+function clickEl(el, w) { el.scrollIntoView?.({ block: 'center' }); ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(t => fire(el, w, t)); el.click(); }
+
+async function screenOpen(s, reload) { const w = await openWindow(s, reload); return screenResult(s, await curWindow(s), 0, reload ? '처음 화면으로 다시 열었습니다.' : ''); }
+async function screenRead(s, offset) { await openWindow(s); return screenResult(s, await curWindow(s), offset); }
+async function screenClick(s, ref) {
+  const w = await curWindow(s); const r = refEl(s, ref); if (r.error) return r;
+  const el = r.el, label = norm(el.innerText || el.value || el.getAttribute('aria-label') || el.title);
+  if (DENY.test(label)) return { error: `"${label.slice(0, 30)}" 버튼은 데이터를 바꾸거나 상담에 영향을 줄 수 있어 누를 수 없습니다(읽기 전용). 조회용 버튼만 쓰세요.` };
+  if (el.disabled) return { error: '비활성 버튼입니다.' };
+  return guarded(s, w, () => clickEl(el, w));
+}
+async function screenClickText(s, text) {   // 번호가 없는 곳(표의 행 등)을 보이는 글자로 찾아 누름
+  const w = await curWindow(s), want = norm(text);
+  if (!want) return { error: '누를 글자를 입력하세요.' };
+  let best = null;
+  const walk = el => {
+    if (SKIP_TAGS.test(el.tagName) || !isShown(el, w)) return;
+    const t = norm(el.innerText);
+    if (!t.includes(want)) return;
+    best = el;                                   // 글자를 포함하는 가장 안쪽 요소까지 내려감
+    for (const c of el.children) { if (norm(c.innerText).includes(want) && isShown(c, w)) { walk(c); return; } }
+  };
+  const roots = [...w.document.body.children].filter(el => isShown(el, w) && norm(el.innerText).includes(want));
+  if (!roots.length) return { error: `화면에서 "${want}" 글자를 찾지 못했습니다.` };
+  walk(roots[roots.length - 1]);                  // 나중에 그려진 것(팝업 등)을 우선
+  const target = best.closest('tr, li, button, a, [role], label') || best;
+  const label = norm(target.innerText);
+  if (label.length <= 40 && DENY.test(label)) return { error: `"${label}"은(는) 데이터를 바꾸거나 상담에 영향을 줄 수 있어 누를 수 없습니다(읽기 전용).` };
+  return guarded(s, w, () => clickEl(best, w));
+}
+async function screenType(s, ref, text, enter) {
+  const w = await curWindow(s); const r = refEl(s, ref); if (r.error) return r;
+  const el = r.el;
+  if ((el.type || '').toLowerCase() === 'password') return { error: '비밀번호칸에는 입력할 수 없습니다. 로그인은 screen_login을 쓰세요.' };
+  if (el.tagName === 'SELECT') {
+    const o = [...el.options].find(o => norm(o.text) === norm(text) || o.value === text) || [...el.options].find(o => norm(o.text).includes(norm(text)));
+    if (!o) return { error: `"${text}" 옵션이 없습니다.` };
+    return guarded(s, w, () => { el.value = o.value; fire(el, w, 'input'); fire(el, w, 'change'); });
+  }
+  if (!/^(INPUT|TEXTAREA)$/.test(el.tagName)) return { error: '입력칸이 아닙니다.' };
+  if (el.readOnly || el.disabled) return { error: '읽기 전용 입력칸입니다.' };
+  return guarded(s, w, () => { setValue(el, w, String(text ?? '')); if (enter) pressEnter(el, w); });
+}
+async function screenLogin(s) {
+  if (!s.user || !s.pass) return { error: `${s.title}에 로그인 아이디·비밀번호가 저장되어 있지 않습니다. 관리자에게 [데이터 소스]에서 입력해 달라고 알려 주세요.` };
+  const w = await curWindow(s), d = w.document;
+  const pw = [...d.querySelectorAll('input[type=password]')].find(el => isShown(el, w));
+  if (!pw) return screenResult(s, w, 0, '비밀번호칸이 보이지 않습니다. 이미 로그인되어 있거나 로그인 화면이 아닙니다.');
+  const scope = pw.form || d;
+  const texts = [...scope.querySelectorAll('input')].filter(el => isShown(el, w) && /^(text|email|tel|)$/.test((el.getAttribute('type') || '').toLowerCase()));
+  const idEl = texts.filter(el => el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING).pop() || texts[0];
+  if (!idEl) return { error: '아이디 입력칸을 찾지 못했습니다.' };
+  const f = frameOf(s), before = snapStorage();
+  setValue(idEl, w, s.user); setValue(pw, w, s.pass);
+  const btn = [...scope.querySelectorAll('button, input[type=submit], input[type=button], [role=button]')].find(b => isShown(b, w) && /로그인|login|log in|sign in|접속/i.test(b.innerText || b.value || ''));
+  if (btn) clickEl(btn, w); else if (pw.form?.requestSubmit) pw.form.requestSubmit(); else pressEnter(pw, w);
+  await sleep(150); await waitQuiet(f.el.contentWindow || w, 3000);
+  restoreStorage(before).forEach(k => f.stateKeys.add(k));
+  const w2 = await curWindow(s);
+  const still = [...w2.document.querySelectorAll('input[type=password]')].some(el => isShown(el, w2));
+  return screenResult(s, w2, 0, still ? '로그인을 시도했지만 아직 로그인 화면입니다. 저장된 아이디·비밀번호가 틀렸을 수 있습니다.' : '로그인했습니다.');
+}
+
+/* ---------- 로컬 도우미 (다른 출처·사내 시스템용) ----------
+ * 이 PC에서 실행한 도우미 프로그램이 별도 브라우저 창을 띄워 화면을 조작합니다. 같은 출처 제한이 없습니다.
+ * 비밀번호는 screen_login 요청 때만 도우미(이 PC 안)로 보내고, AI에게는 보내지 않습니다. */
+const helperOn = () => !!(cfg.helper && cfg.helper.on);
+async function helperCall(path, body, ms = 90000) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(cfg.helper.url.replace(/\/+$/, '') + path, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-helper-token': cfg.helper.token }, body: JSON.stringify(body || {}), signal: ctl.signal,
+    });
+    const j = await r.json().catch(() => ({ error: `도우미 응답을 읽지 못했습니다 (HTTP ${r.status}).` }));
+    if (r.status === 401) return { error: '로컬 도우미 연결 코드가 맞지 않습니다. 도우미 창에 표시된 연결 코드를 [데이터 소스]에 입력하세요.' };
+    return j;
+  } catch (e) {
+    return { error: e.name === 'AbortError' ? '로컬 도우미가 응답하지 않습니다(시간 초과).' : `로컬 도우미(${cfg.helper.url})에 연결할 수 없습니다. helper 폴더의 "도우미 실행.bat"을 실행했는지 확인하세요.` };
+  } finally { clearTimeout(timer); }
+}
+const helperSource = (s, withPass) => Object.assign({ id: s.id, title: s.title, url: srcUrl(s), user: s.user }, withPass ? { pass: s.pass } : {});
+function helperTool(name, input, s) { return helperCall('/tool', { name, input, source: helperSource(s, name === 'screen_login') }); }
+
+/* ---------- AI에게 주는 도구 ---------- */
+const SRC_PROP = { type: 'string', description: '참고자료 ID (예: "S1")' };
+const TOOLS = [
+  { name: 'screen_open', strict: true,
+    description: '참고자료의 별도 창을 엽니다(이미 열려 있으면 그대로). reload=true면 시작 주소로 다시 엽니다. 결과로 지금 화면을 돌려줍니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, reload: { type: 'boolean' } }, required: ['source', 'reload'], additionalProperties: false } },
+  { name: 'screen_read', strict: true,
+    description: '참고자료 창에 지금 보이는 화면을 텍스트로 읽습니다. 조작할 수 있는 요소는 [e12 버튼 "조회"] 처럼 번호가 붙습니다. 번호는 화면을 읽을 때마다 새로 매겨집니다. 길면 12000자씩 나뉘며 offset에 다음 offset 값을 넣어 이어 읽습니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, offset: { type: 'integer', description: '처음부터 읽으면 0' } }, required: ['source', 'offset'], additionalProperties: false } },
+  { name: 'screen_click', strict: true,
+    description: '화면의 버튼·링크·클릭영역을 누릅니다. ref는 가장 최근 화면 읽기의 요소 번호(예: "e12")입니다. 저장·등록·변경·삭제 같은 버튼은 막혀 있습니다. 결과로 바뀐 화면을 돌려줍니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, ref: { type: 'string' } }, required: ['source', 'ref'], additionalProperties: false } },
+  { name: 'screen_click_text', strict: true,
+    description: '번호가 붙지 않은 곳(표의 행, 목록 항목 등)을 화면에 보이는 글자로 찾아 누릅니다. 예: 검색 결과 표에서 고객 이름. 같은 글자가 여러 곳에 있으면 가장 나중에 나온 영역(열린 팝업 등)을 누릅니다. 결과로 바뀐 화면을 돌려줍니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, text: { type: 'string' } }, required: ['source', 'text'], additionalProperties: false } },
+  { name: 'screen_type', strict: true,
+    description: '입력칸에 글자를 입력합니다(기존 값은 지워짐). 선택 상자면 text와 같은 옵션을 고릅니다. enter=true면 입력 후 Enter 키를 누릅니다. 비밀번호칸은 쓸 수 없습니다. 결과로 바뀐 화면을 돌려줍니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, ref: { type: 'string' }, text: { type: 'string' }, enter: { type: 'boolean' } }, required: ['source', 'ref', 'text', 'enter'], additionalProperties: false } },
+  { name: 'screen_login', strict: true,
+    description: '화면에 로그인 칸이 있을 때, 관리자가 저장해 둔 아이디·비밀번호를 대신 입력하고 로그인합니다. 비밀번호는 당신에게 보이지 않습니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP }, required: ['source'], additionalProperties: false } },
+  { name: 'save_notes', strict: true,
+    description: '참고자료의 사용 노트를 저장합니다. 기존 노트를 통째로 바꿉니다. 저장한 노트는 다음 코칭부터 시스템 지시에 들어갑니다.',
+    input_schema: { type: 'object', properties: { source: SRC_PROP, notes: { type: 'string' } }, required: ['source', 'notes'], additionalProperties: false } },
+];
+async function runTool(name, input) {
+  const s = srcById(String(input.source || '').trim().toUpperCase());
+  if (!s) return { error: `참고자료 "${input.source}"이(가) 없습니다. 사용할 수 있는 ID: ${usableSources().map(x => x.id).join(', ') || '없음'}` };
+  if (name === 'save_notes') {
+    const n = String(input.notes || '').trim();
+    if (!n) return { error: '노트가 비어 있습니다.' };
+    s.notes = clip(n, 8000); s.notesAt = Date.now(); saveCfg(); renderSourceNotes(s.id);
+    return { text: `${s.title} 노트를 저장했습니다.` };
+  }
+  if (!srcUrl(s)) return { error: `${s.title}에 주소가 없습니다.` };
+  if (helperOn()) return helperTool(name, input, s);
+  try {
+    if (name === 'screen_open') return await screenOpen(s, !!input.reload);
+    if (name === 'screen_read') return await screenRead(s, input.offset);
+    if (name === 'screen_click') return await screenClick(s, input.ref);
+    if (name === 'screen_click_text') return await screenClickText(s, input.text);
+    if (name === 'screen_type') return await screenType(s, input.ref, input.text, !!input.enter);
+    if (name === 'screen_login') return await screenLogin(s);
+  } catch (e) { return { error: e.message || String(e) }; }
+  return { error: `알 수 없는 도구: ${name}` };
+}
+
+/* =========================================================
+ * 2. 코칭 엔진
+ * ========================================================= */
+const eng = { wait: '', learningId: null, retries: 0, on: false, running: false, learning: false, pending: null, timer: null, callId: null, seen: new Set(), custLabel: '', lastRun: null, error: '' };
+/* ---------- AI 제공사별 연결 (Claude · Gemini · OpenAI 호환) ----------
+ * 세 제공사 모두 같은 모양의 '세션'을 돌려줍니다.
+ *   step()            → { calls:[{id,name,input}], text, inTok, outTok }
+ *   addResults(list)  → 도구 실행 결과를 대화에 붙임
+ */
+let Anthropic = null;
+const AI = () => cfg.prov[cfg.provider];
+const modelName = () => AI().model;
+const keyOk = (kind = cfg.provider, a = AI()) => !!a.apiKey || (kind === 'openai' && !/api\.openai\.com/.test(a.baseUrl || ''));
+const hasKey = () => keyOk();
+const CLAUDE_FALLBACK_OK = /^claude-(opus-5-5|opus-5|sonnet-5-5|fable-5-1|fable-5-2)$/;  // 서버 측 거절 대체(fallbacks)를 받는 모델
+
+function apiErrMsg(err) {
+  let msg = (err && err.message) || String(err);
+  if (Anthropic && err instanceof Anthropic.AuthenticationError) msg = 'API 키가 올바르지 않습니다.';
+  else if (Anthropic && err instanceof Anthropic.PermissionDeniedError) msg = '이 키로 해당 모델을 쓸 권한이 없습니다.';
+  else if (Anthropic && err instanceof Anthropic.RateLimitError) msg = '요청이 너무 많습니다. 잠시 후 다시 시도하세요.';
+  else if (Anthropic && err instanceof Anthropic.APIConnectionError) msg = 'Claude API에 연결하지 못했습니다. 네트워크·사내 방화벽을 확인하세요.';
+  else if (Anthropic && err instanceof Anthropic.APIError) msg = `API 오류 ${err.status}: ${err.message}`;
+  return msg;
+}
+const jsonInstruction = schema => `\n\n[최종 답 형식]\n도구 사용이 끝나면 아래 JSON 스키마에 맞는 JSON 객체 하나만 출력하세요. 코드블록이나 설명 문장 없이 JSON만 씁니다.\n${JSON.stringify(schema)}`;
+function stripSchema(s) {  // Gemini 함수 선언은 additionalProperties 등을 받지 않음
+  if (Array.isArray(s)) return s.map(stripSchema);
+  if (s && typeof s === 'object') { const o = {}; for (const [k, v] of Object.entries(s)) if (k !== 'additionalProperties' && k !== 'strict') o[k] = stripSchema(v); return o; }
+  return s;
+}
+async function httpJSON(url, opts, label) {
+  let r;
+  try { r = await fetch(url, opts); } catch (e) {
+    const err = new Error(`${label}에 연결하지 못했습니다. 주소, 네트워크, 사내 방화벽을 확인하세요. 사용 한도를 넘었을 때도 브라우저가 이렇게 표시할 수 있습니다.`);
+    err.network = true; throw err;
+  }
+  const text = await r.text(); let data = null; try { data = JSON.parse(text); } catch (e) { /* JSON 아님 */ }
+  if (!r.ok) {
+    const e = data && data.error; const m = String((e && (e.message || e)) || text.slice(0, 200));
+    const fail = msg => { const err = new Error(msg); err.status = r.status; err.retryAfter = retryAfterOf(r.headers.get('retry-after'), e); return err; };
+    if (r.status === 401 || /API key not valid|invalid.{0,10}api.?key|incorrect api key/i.test(m)) throw fail('API 키가 올바르지 않습니다.');
+    if (r.status === 403) throw fail('이 키로는 권한이 없습니다: ' + m);
+    if (r.status === 404) throw fail('모델이나 주소를 찾을 수 없습니다: ' + m);
+    if (r.status === 429) throw fail('요청이 너무 많거나 사용 한도를 넘었습니다: ' + m);
+    throw fail(`API 오류 ${r.status}: ${m}`);
+  }
+  if (!data) throw new Error('응답을 읽지 못했습니다: ' + text.slice(0, 120));
+  return data;
+}
+
+async function claudeSession({ a, system, userText, effort, schema, tools, maxTokens }) {
+  if (!Anthropic) {
+    try { Anthropic = (await import(SDK_URL)).default; } catch (e) { throw new Error('Claude SDK를 불러오지 못했습니다. 인터넷 연결(cdn.jsdelivr.net)을 확인하세요.'); }
+  }
+  const client = new Anthropic({ apiKey: a.apiKey, dangerouslyAllowBrowser: true });
+  const messages = [{ role: 'user', content: userText }];
+  return {
+    async step() {
+      let inTok = 0, outTok = 0;
+      for (;;) {
+        const params = { model: a.model, max_tokens: maxTokens, system, messages, output_config: { effort } };
+        if (tools.length) params.tools = tools;
+        if (schema) params.output_config.format = { type: 'json_schema', schema };
+        // 거절 시 서버가 다른 모델로 이어서 처리
+        if (CLAUDE_FALLBACK_OK.test(a.model)) { params.betas = ['server-side-fallback-2026-07-01']; params.fallbacks = 'default'; }
+        let res;
+        try { res = params.betas ? await client.beta.messages.create(params) : await client.messages.create(params); }
+        catch (err) {
+          if (err && err.status) { let h = null; try { h = err.headers && (err.headers.get ? err.headers.get('retry-after') : err.headers['retry-after']); } catch (e2) {} err.retryAfter = retryAfterOf(h); }
+          if (Anthropic && err instanceof Anthropic.APIConnectionError) err.network = true;
+          throw err;
+        }
+        inTok += (res.usage.input_tokens || 0) + (res.usage.cache_read_input_tokens || 0); outTok += res.usage.output_tokens || 0;
+        if (res.stop_reason === 'refusal') throw new Error('모델이 이 요청을 거절했습니다' + (res.stop_details && res.stop_details.category ? ` (${res.stop_details.category})` : ''));
+        if (res.stop_reason === 'max_tokens') throw new Error('응답이 너무 길어 중간에 끊겼습니다.');
+        messages.push({ role: 'assistant', content: res.content });
+        if (res.stop_reason === 'pause_turn') continue;
+        const calls = res.stop_reason === 'tool_use' ? res.content.filter(b => b.type === 'tool_use').map(u => ({ id: u.id, name: u.name, input: u.input })) : [];
+        return { calls, text: res.content.filter(b => b.type === 'text').map(b => b.text).join(''), inTok, outTok };
+      }
+    },
+    addResults(results) {
+      messages.push({ role: 'user', content: results.map(r => ({ type: 'tool_result', tool_use_id: r.id, content: r.content, is_error: r.isError })) });
+    },
+  };
+}
+
+function geminiSession({ a, system, userText, schema, tools, maxTokens }) {
+  const base = (a.baseUrl || PROVIDERS.gemini.base).replace(/\/+$/, '');
+  const model = a.model.replace(/^models\//, '');
+  const sys = system + (schema ? jsonInstruction(schema) : '');
+  const contents = [{ role: 'user', parts: [{ text: userText }] }];
+  let n = 0;
+  return {
+    async step() {
+      const body = { systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { maxOutputTokens: maxTokens } };
+      if (tools.length) body.tools = [{ functionDeclarations: tools.map(t => ({ name: t.name, description: t.description, parameters: stripSchema(t.input_schema) })) }];
+      const d = await httpJSON(`${base}/models/${encodeURIComponent(model)}:generateContent`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': a.apiKey }, body: JSON.stringify(body) }, 'Gemini API');
+      if (d.promptFeedback && d.promptFeedback.blockReason) throw new Error(`모델이 요청을 차단했습니다 (${d.promptFeedback.blockReason})`);
+      const c = d.candidates && d.candidates[0];
+      if (c && c.finishReason === 'MAX_TOKENS') throw new Error('응답이 너무 길어 중간에 끊겼습니다.');
+      if (!c || !c.content) throw new Error('응답이 비어 있습니다' + (c && c.finishReason ? ` (${c.finishReason})` : ''));
+      const content = Object.assign({ role: 'model' }, c.content);   // 생각 서명(thoughtSignature)까지 그대로 다시 보냄
+      contents.push(content);
+      const parts = content.parts || [];
+      const calls = parts.filter(p => p.functionCall).map(p => ({ id: p.functionCall.id || `g${++n}`, rawId: p.functionCall.id, name: p.functionCall.name, input: p.functionCall.args || {} }));
+      const u = d.usageMetadata || {};
+      return { calls, text: parts.filter(p => p.text && !p.thought).map(p => p.text).join(''), inTok: u.promptTokenCount || 0, outTok: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
+    },
+    addResults(results) {
+      contents.push({ role: 'user', parts: results.map(r => ({ functionResponse: Object.assign({ name: r.name, response: r.isError ? { error: r.content } : { result: r.content } }, r.rawId ? { id: r.rawId } : {}) })) });
+    },
+  };
+}
+
+function openaiSession({ a, system, userText, schema, tools }) {
+  const base = (a.baseUrl || PROVIDERS.openai.base).replace(/\/+$/, '');
+  const messages = [{ role: 'system', content: system + (schema ? jsonInstruction(schema) : '') }, { role: 'user', content: userText }];
+  return {
+    async step() {
+      const body = { model: a.model, messages };
+      if (tools.length) body.tools = tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+      const headers = { 'Content-Type': 'application/json' }; if (a.apiKey) headers.Authorization = 'Bearer ' + a.apiKey;
+      const d = await httpJSON(`${base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body) }, 'API 서버');
+      const ch = d.choices && d.choices[0];
+      if (!ch || !ch.message) throw new Error('응답이 비어 있습니다.');
+      if (ch.finish_reason === 'length') throw new Error('응답이 너무 길어 중간에 끊겼습니다.');
+      if (ch.finish_reason === 'content_filter' || ch.message.refusal) throw new Error('모델이 이 요청을 거절했습니다' + (ch.message.refusal ? `: ${ch.message.refusal}` : ''));
+      const m = ch.message, tcs = m.tool_calls || [];
+      messages.push(Object.assign({ role: 'assistant', content: m.content ?? null }, tcs.length ? { tool_calls: tcs } : {}));
+      const calls = tcs.map(tc => {
+        let input = {}, bad = null;
+        try { input = JSON.parse(tc.function.arguments || '{}'); } catch (e) { bad = '도구 입력이 올바른 JSON이 아닙니다. 다시 보내 주세요.'; }
+        return { id: tc.id, name: tc.function.name, input, bad };
+      });
+      const u = d.usage || {};
+      return { calls, text: typeof m.content === 'string' ? m.content : '', inTok: u.prompt_tokens || 0, outTok: u.completion_tokens || 0 };
+    },
+    addResults(results) { results.forEach(r => messages.push({ role: 'tool', tool_call_id: r.id, content: r.content })); },
+  };
+}
+
+/* ---------- 속도 조절 ----------
+ * 1) 분당 최대 호출 수(rpm)를 넘지 않도록 호출 전에 기다림
+ * 2) 한도 초과(429)·일시 오류가 오면 서버가 알려 준 시간(없으면 기본값)만큼 기다렸다가 다시 시도 (최대 3번) */
+const callTimes = {};   // 제공사 → 최근 호출 시각들
+const recentCalls = kind => { const now = Date.now(); return (callTimes[kind] = (callTimes[kind] || []).filter(t => now - t < 60000)); };
+function retryAfterOf(header, e) {
+  let sec = Number(header);
+  if (!sec && e && Array.isArray(e.details)) {   // Gemini: details 안의 RetryInfo.retryDelay ("23s")
+    const ri = e.details.find(d => d && d.retryDelay); if (ri) sec = parseFloat(ri.retryDelay);
+  }
+  return sec > 0 ? sec : null;
+}
+function paceMsg(m) {
+  eng.wait = m || '';
+  const el = $('#engText'); if (el && m) el.textContent = m;
+  if (!m) renderEngine();
+  if (eng.learningId) setLearnProg(eng.learningId, m || '살펴보는 중…');
+}
+async function countdown(sec, label) {
+  for (let left = Math.ceil(sec); left > 0; left--) { paceMsg(`${label} · ${left}초 대기`); await sleep(1000); }
+  paceMsg('');
+}
+async function rateGate(kind, a) {
+  const rpm = Math.max(0, Number(a.rpm) || 0);
+  if (!rpm) { recentCalls(kind).push(Date.now()); return; }
+  for (;;) {
+    const list = recentCalls(kind);
+    if (list.length < rpm) { list.push(Date.now()); return; }
+    await countdown((list[0] + 60000 - Date.now()) / 1000 + 0.2, `속도 조절(분당 ${rpm}회)`);
+  }
+}
+function retryWait(err, attempt, a) {
+  if (!a.retry || attempt >= 3) return null;
+  const st = err.status;
+  if (st === 429) return Math.min(120, Math.max(5, err.retryAfter || 60));
+  if (st === 500 || st === 502 || st === 503 || st === 504 || st === 529) return Math.min(60, err.retryAfter || 10 * (attempt + 1));
+  if (err.network && attempt < 2) return 30;   // 한도 초과를 브라우저가 연결 실패로 보여 주는 경우가 있음
+  return null;
+}
+function paced(kind, a, sess, retry) {
+  const step = sess.step.bind(sess);
+  sess.step = async () => {
+    for (let attempt = 0; ; attempt++) {
+      await rateGate(kind, a);
+      try { return await step(); }
+      catch (err) {
+        const wait = retry ? retryWait(err, attempt, a) : null;
+        if (wait == null) throw err;
+        eng.retries = (eng.retries || 0) + 1;
+        await countdown(wait, `한도 초과·일시 오류, 다시 시도 ${attempt + 1}/3`);
+      }
+    }
+  };
+  return sess;
+}
+
+async function makeSession({ kind = cfg.provider, a = AI(), system, userText, effort = cfg.effort, schema = null, tools = TOOLS, maxTokens = 16000, retry = true }) {
+  if (!keyOk(kind, a)) throw new Error('API 키가 없습니다. [AI 연결]에서 API 키를 입력하세요.');
+  if (!a.model) throw new Error('모델 이름이 없습니다. [AI 연결]에서 모델을 입력하세요.');
+  const o = { a, system, userText, effort, schema, tools, maxTokens };
+  const sess = kind === 'gemini' ? geminiSession(o) : kind === 'openai' ? openaiSession(o) : await claudeSession(o);
+  return paced(kind, a, sess, retry);
+}
+
+async function listModels(kind, a) {
+  if (kind === 'claude') {
+    if (!Anthropic) Anthropic = (await import(SDK_URL)).default;
+    const page = await new Anthropic({ apiKey: a.apiKey, dangerouslyAllowBrowser: true }).models.list({ limit: 100 });
+    return page.data.map(m => m.id);
+  }
+  if (kind === 'gemini') {
+    const d = await httpJSON(`${(a.baseUrl || PROVIDERS.gemini.base).replace(/\/+$/, '')}/models?pageSize=1000`, { headers: { 'x-goog-api-key': a.apiKey } }, 'Gemini API');
+    return (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+  }
+  const headers = a.apiKey ? { Authorization: 'Bearer ' + a.apiKey } : {};
+  const d = await httpJSON(`${(a.baseUrl || PROVIDERS.openai.base).replace(/\/+$/, '')}/models`, { headers }, 'API 서버');
+  return (d.data || []).map(m => m.id).sort();
+}
+
+/** 도구 호출 루프. 모델이 도구를 다 쓰고 최종 답(text)을 낼 때까지 반복 */
+async function runAgent({ system, userText, effort, schema, maxIter, stopAfterTool, onStep }) {
+  const st = { inTok: 0, outTok: 0, toolCalls: [], text: null, exhausted: false };
+  try {
+    const sess = await makeSession({ system, userText, effort, schema });
+    for (let i = 0; i < maxIter; i++) {
+      const r = await sess.step();
+      st.inTok += r.inTok; st.outTok += r.outTok;
+      if (!r.calls.length) { st.text = r.text; return st; }
+      const results = []; let stop = false;
+      for (const c of r.calls) {
+        st.toolCalls.push(`${c.name}(${clip(JSON.stringify(c.input), 160)})`);
+        if (onStep) onStep(st.toolCalls.length, c);
+        const res = c.bad ? { error: c.bad } : await runTool(c.name, c.input);
+        if (c.name === stopAfterTool && !res.error) stop = true;
+        results.push(Object.assign({}, c, { content: res.error ? res.error : (res.text ?? JSON.stringify(res)), isError: !!res.error }));
+      }
+      sess.addResults(results);
+      if (stop) return st;
+    }
+    st.exhausted = true;
+    return st;
+  } catch (err) { err.st = st; throw err; }
+}
+function parseJSONLoose(t) {
+  try { return JSON.parse(t); } catch (e) { /* 아래에서 다시 시도 */ }
+  const s = String(t || '').replace(/```(?:json)?/gi, ''); const i = s.indexOf('{'), j = s.lastIndexOf('}');
+  if (i >= 0 && j > i) { try { return JSON.parse(s.slice(i, j + 1)); } catch (e) { /* 실패 */ } }
+  return null;
+}
+
+/* ---------- 참고자료 학습: 사람처럼 화면을 써 보고 사용 노트를 저장 ---------- */
+function learnPrompt(s) {
+  return `당신은 처음 보는 업무 시스템을 화면만으로 익히는 분석가입니다.
+대상은 참고자료 "${s.title}"(ID ${s.id})이고, 주어진 것은 주소${s.user ? '와 로그인 계정' : ''}뿐입니다. 매뉴얼이나 API는 없습니다.
+사람이 마우스와 키보드로 쓰듯이 화면을 직접 써 보고, 나중에 코칭AI가 실시간 상담 중에 필요한 정보를 빠르게 찾을 수 있도록 '사용 노트'를 만드세요.
+
+[도구]
+- screen_open / screen_read: 별도 창을 열고 지금 보이는 화면을 읽습니다. 조작할 수 있는 요소에는 [e12 버튼 "조회"]처럼 번호가 붙습니다.
+- screen_type / screen_click: 입력칸에 쓰고 버튼을 누릅니다. 결과로 바뀐 화면이 옵니다.
+- screen_click_text: 번호가 없는 곳(검색 결과 표의 행 등)을 보이는 글자로 눌러 봅니다.
+- screen_login: 로그인 화면이 나오면 쓰세요. 저장된 계정으로 대신 로그인합니다.
+- save_notes: 완성한 노트를 저장합니다. 저장하면 작업이 끝납니다.
+
+[진행 방법]
+1. screen_open으로 화면을 엽니다. 로그인 화면이면 screen_login을 씁니다.
+2. 화면 구성(메뉴, 검색칸, 탭, 팝업)을 살펴보고 이 자료에 어떤 정보가 있는지 파악합니다.
+3. 고객정보가 있는 시스템이면, 고객을 찾는 방법(어떤 칸에 무엇을 넣고 어떤 버튼을 누르는지)과 요금·미납·계약·요금제·할인·약정·최근 상담메모를 어디서 볼 수 있는지 실제로 해 봅니다. 검색어 없이 조회하면 목록이 나오는지 등도 시험해 보세요.
+4. 정책·상품·절차 자료라면 원하는 내용을 찾아가는 방법을 정리합니다.
+5. save_notes로 노트를 저장합니다.
+
+[규칙]
+- 조회만 합니다. 저장·등록·변경·삭제·발송 같은 버튼은 누르지 마세요(눌러도 막힙니다).
+- 요소 번호(e12 등)는 화면을 읽을 때마다 바뀌므로 노트에 쓰지 마세요. 대신 화면에 보이는 이름("⌕ 고객조회" 버튼, "상품번호" 입력칸)으로 쓰세요.
+
+[노트에 담을 것] (한국어, 3000자 이내)
+- 이 자료에 있는 정보 한 줄 요약
+- 로그인 필요 여부
+- 정보 찾는 순서: 입력칸·버튼 이름으로 단계별로 (예: 1) "상품번호" 칸에 <전화번호> 입력 → 2) "고객조회" 버튼)
+- 찾은 뒤 각 정보가 화면 어디에 나오는지 (탭 이름, 표 제목)
+- 주의할 점 (헷갈리는 버튼, 열면 닫아야 하는 팝업 등)
+노트에 실제 고객 정보를 적지 말고 <전화번호>, <고객명> 같은 자리표시자를 쓰세요.`;
+}
+let learning = null;
+const learnFailed = new Set();
+const setLearnProg = (id, t) => { const el = document.querySelector(`.src-panel[data-id="${id}"] .learn-prog`); if (el) el.textContent = t; };
+function learnSource(id, reason) {
+  if (learning) return learning;
+  const s = srcById(id);
+  learning = (async () => {
+    const t0 = Date.now(), before = s.notesAt || 0;
+    eng.learning = s.title; eng.learningId = id; heartbeat(); renderEngine(); setLearnProg(id, '화면을 살펴보는 중…');
+    let st = { inTok: 0, outTok: 0, toolCalls: [] };
+    try {
+      st = await runAgent({
+        system: learnPrompt(s), effort: 'medium', maxIter: 40, stopAfterTool: 'save_notes',
+        userText: `참고자료 ID: ${s.id}\n제목: ${s.title}\n주소: ${srcUrl(s)}\n로그인 계정: ${s.user ? '저장되어 있음(screen_login 사용)' : '없음'}\n이 자료를 화면으로 직접 살펴보고 사용 노트를 저장해 주세요.`,
+        onStep: (n, u) => setLearnProg(id, `살펴보는 중… 동작 ${n}회 (${u.name})`),
+      });
+      const ok = (s.notesAt || 0) > before;
+      const error = ok ? '' : st.exhausted ? '단계가 너무 많아 중단했습니다.' : '노트를 저장하지 않고 끝났습니다.';
+      logRun({ reason: `${reason} · ${s.title}`, ok, ms: Date.now() - t0, inTok: st.inTok, outTok: st.outTok, toolCalls: st.toolCalls, error });
+      setLearnProg(id, ok ? `학습 완료 · ${((Date.now() - t0) / 1000).toFixed(0)}초 · 동작 ${st.toolCalls.length}회` : `학습 실패: ${error}`);
+      return ok;
+    } catch (err) {
+      if (err.st) st = err.st; const msg = apiErrMsg(err); eng.error = msg;
+      logRun({ reason: `${reason} · ${s.title}`, ok: false, ms: Date.now() - t0, inTok: st.inTok, outTok: st.outTok, toolCalls: st.toolCalls, error: msg });
+      setLearnProg(id, '학습 실패: ' + msg);
+      return false;
+    } finally { eng.learning = false; eng.learningId = null; learning = null; heartbeat(); renderEngine(); }
+  })();
+  return learning;
+}
+
+/* ---------- 코칭 ---------- */
+function enabledTypes() { return cfg.types.filter(t => t.on && t.name.trim()); }
+function outputSchema() {
+  return {
+    type: 'object',
+    properties: {
+      identified_customer: { type: 'string', description: '대화 속 고객을 참고자료에서 확정했으면 "이름 (고객번호 등 식별자)" 형식, 아직 확정하지 못했으면 빈 문자열' },
+      cards: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: enabledTypes().map(t => t.name) },
+            title: { type: 'string' },
+            body: { type: 'string' },
+            source: { type: 'string', description: '근거. 예: "참고자료1 > 청구정보", "근거 확인 필요"' },
+          },
+          required: ['type', 'title', 'body', 'source'], additionalProperties: false,
+        },
+      },
+    },
+    required: ['identified_customer', 'cards'], additionalProperties: false,
+  };
+}
+function sourcesBlock() {
+  const list = usableSources();
+  if (!list.length) return '- 연결된 참고자료가 없습니다. 조회 없이 일반 안내 수준으로만 코칭하고 source에 "근거 확인 필요"라고 적으세요.';
+  return list.map(x => `### ${x.title} (ID ${x.id})
+- 주소: ${srcUrl(x)} · 로그인 계정: ${x.user ? '저장됨(로그인 화면이 나오면 screen_login)' : '없음'}
+${x.notes ? `- 사용 노트(이전에 화면을 직접 써 보고 정리한 것. 이 순서를 우선 따르세요. 틀린 것을 발견하면 확인 후 save_notes로 고쳐 저장하세요):\n<notes source="${x.id}">\n${x.notes}\n</notes>` : '- 사용 노트 없음: 화면을 짧게 살펴 찾는 방법을 알아내세요.'}`).join('\n\n');
+}
+function systemPrompt() {
+  const types = enabledTypes().map(t => `- ${t.name}: ${t.desc}`).join('\n');
+  return `${cfg.system}
+
+[참고자료 접근]
+- 참고자료마다 상담사 화면과 별개인 별도 창이 있습니다. 사람처럼 화면을 읽고(screen_read) 입력하고(screen_type) 눌러서(screen_click, 번호 없는 표의 행 등은 screen_click_text) 정보를 찾으세요.
+- 창은 이전 조회 상태 그대로 남아 있습니다. 먼저 screen_read로 지금 화면을 확인하세요. 필요하면 screen_open(reload=true)로 처음 화면부터 다시 시작합니다.
+- 조회만 합니다. 저장·등록·변경·삭제 같은 버튼은 누르지 마세요.
+- 실시간 상담 중이므로 꼭 필요한 만큼만 조작하세요.
+
+${sourcesBlock()}
+
+[주의·금지 규칙]
+${cfg.rules}
+
+[만들 수 있는 카드 종류]
+${types}
+
+[출력]
+- 한 번에 최대 ${cfg.maxCards}장까지 만드세요.
+- 이미 보여준 카드와 같은 내용은 다시 만들지 마세요. 새로 도움이 될 내용이 없으면 cards를 빈 배열로 두세요.
+- 정책·절차를 뒷받침할 참고자료를 찾지 못했으면 일반적인 안내 수준으로만 쓰고 source에 "근거 확인 필요"라고 적으세요.`;
+}
+function chatState() { return load(K.chat, { msgs: [], call: null }); }
+function out() { return load(K.out, { seq: 0, callId: null, cards: [] }); }
+
+function buildUserMessage(chat) {
+  const lines = chat.msgs.filter(m => m.role !== 'sys').slice(-40).map(m => `[${m.role === 'cust' ? '고객' : '상담사'}] ${m.text}`).join('\n');
+  const shown = out().cards.filter(c => c.callId === eng.callId).map(c => `- [${c.type}] ${c.title}`).join('\n') || '(없음)';
+  const custInfo = eng.custLabel ? `이전 분석에서 확정: ${eng.custLabel}. 필요한 정보는 참고자료에서 조회하세요.` : '아직 식별되지 않음';
+  return `[지금까지의 상담 대화]
+${lines || '(대화 없음)'}
+
+[상담 고객]
+${custInfo}
+
+[이미 보여준 코칭 카드]
+${shown}
+
+마지막 발화를 중심으로, 상담사에게 지금 필요한 코칭 카드를 만들어 주세요.`;
+}
+
+async function coach(reason) {
+  if (eng.running) { eng.pending = reason; return; }
+  const chat = chatState();
+  if (!chat.msgs.some(m => m.role !== 'sys')) { toast('분석할 대화가 없습니다.'); return; }
+  if (!enabledTypes().length) { logRun({ reason, ok: false, error: '켜진 카드 종류가 없습니다.' }); return; }
+  eng.running = true; eng.error = ''; heartbeat(); renderEngine();
+  let t0 = Date.now(), st = { inTok: 0, outTok: 0, toolCalls: [] };
+  try {
+    // 사용 노트가 없는 참고자료는 먼저 학습 (실패해도 코칭은 진행: 코칭 중에 직접 살펴봄)
+    for (const x of usableSources().filter(x => !x.notes && !learnFailed.has(x.id))) {
+      if (!hasKey()) break;
+      if (!(await learnSource(x.id, '자동 학습'))) learnFailed.add(x.id);   // 실패한 자료는 이 페이지를 새로 열 때까지 다시 학습하지 않음
+      t0 = Date.now();
+    }
+    const cid = eng.callId;
+    st = await runAgent({
+      system: systemPrompt(), effort: cfg.effort, maxIter: 14,
+      schema: outputSchema(),
+      userText: buildUserMessage(chatState()),
+    });
+    if (st.text == null) throw new Error('도구 호출이 너무 많아 중단했습니다.');
+    const parsed = parseJSONLoose(st.text);
+    if (!parsed || !Array.isArray(parsed.cards)) throw new Error('응답 형식을 읽지 못했습니다: ' + String(st.text).slice(0, 120));
+    if (cid !== eng.callId) throw new Error('분석 중 상담이 바뀌어 결과를 버렸습니다.');
+    if (parsed.identified_customer) eng.custLabel = parsed.identified_customer;
+    // Claude는 스키마가 보장되지만, 다른 제공사는 형식이 어긋날 수 있어 한 번 더 정리
+    const names = enabledTypes().map(t => t.name);
+    const cards = parsed.cards.filter(c => c && c.title && c.body).map(c => ({
+      type: names.includes(c.type) ? c.type : names[0], title: String(c.title), body: String(c.body), source: String(c.source || ''),
+    }));
+    if (typeof parsed.identified_customer !== 'string') parsed.identified_customer = '';
+    const sent = pushCards(cards.slice(0, cfg.maxCards));
+    logRun({ reason, ok: true, ms: Date.now() - t0, inTok: st.inTok, outTok: st.outTok, toolCalls: st.toolCalls, cards: sent });
+  } catch (err) {
+    if (err.st) st = err.st; const msg = apiErrMsg(err); eng.error = msg;
+    logRun({ reason, ok: false, ms: Date.now() - t0, inTok: st.inTok, outTok: st.outTok, toolCalls: st.toolCalls, error: msg });
+  } finally {
+    eng.running = false; eng.lastRun = Date.now(); heartbeat(); renderEngine(); renderMonitor();
+    if (eng.pending) { const r = eng.pending; eng.pending = null; coach(r); }
+  }
+}
+function pushCards(cards) {
+  if (!cards.length) return [];
+  const o = out(); const lv = Object.fromEntries(cfg.types.map(t => [t.name, t.level]));
+  if (o.callId !== eng.callId) { o.callId = eng.callId; o.cards = []; }
+  const added = cards.map(c => ({ ...c, level: lv[c.type] || 'normal', seq: ++o.seq, t: Date.now(), callId: eng.callId }));
+  o.cards.push(...added); if (o.cards.length > 60) o.cards = o.cards.slice(-60);
+  store(K.out, o);
+  return added;
+}
+
+/* ---------- 대화 감시 ---------- */
+function onChatChange() {
+  const chat = chatState();
+  const callId = chat.call ? chat.call.id : (chat.msgs.length ? eng.callId : null);
+  if (!chat.msgs.length || callId !== eng.callId) resetCall(callId, !chat.msgs.length, false);
+  const fresh = chat.msgs.filter(m => m.role !== 'sys' && !eng.seen.has(m.id));
+  fresh.forEach(m => eng.seen.add(m.id));
+  renderMonitor();
+  if (!eng.on || !fresh.length || cfg.trigger === 'manual') return;
+  if (cfg.trigger === 'cust' && !fresh.some(m => m.role === 'cust')) return;
+  clearTimeout(eng.timer);
+  eng.timer = setTimeout(() => coach(cfg.trigger === 'cust' ? '고객 발화' : '발화'), cfg.debounce * 1000);
+}
+/** markSeen: 지금 있는 발화를 이미 본 것으로 처리 (엔진 시작 시). 새 상담이 시작될 때는 false여야 첫 발화를 놓치지 않음 */
+function resetCall(callId, clearOut, markSeen = true) {
+  eng.callId = callId; eng.custLabel = ''; eng.seen = new Set();
+  if (markSeen) chatState().msgs.forEach(m => eng.seen.add(m.id));
+  if (clearOut) store(K.out, { seq: out().seq, callId: null, cards: [] });
+}
+window.addEventListener('storage', e => {
+  if (e.key === K.chat) onChatChange();
+  if (e.key === K.req && eng.on) coach('코칭 요청 버튼');
+});
+function heartbeat() { store(K.status, { t: Date.now(), on: eng.on && !!hasKey(), busy: eng.running || eng.learning, model: modelName(), error: eng.error }); }
+setInterval(heartbeat, 2000);
+
+/* =========================================================
+ * 3. 화면
+ * ========================================================= */
+$$('nav [data-page]').forEach(b => b.onclick = () => {
+  $$('nav [data-page]').forEach(x => x.classList.toggle('on', x === b));
+  $$('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.page));
+  if (b.dataset.page === 'log') renderLog();
+  if (b.dataset.page === 'source') { renderSource(); renderHelper(); checkHelper(); cfg.sources.forEach(x => checkSource(x.id)); }
+});
+
+function renderEngine() {
+  const dot = $('#engDot'), txt = $('#engText');
+  dot.className = 'dot' + (eng.running || eng.learning ? ' busy' : eng.error ? ' err' : eng.on && hasKey() ? ' on' : '');
+  txt.textContent = eng.wait ? eng.wait : eng.learning ? `${eng.learning} 학습 중…` : !eng.on ? '꺼짐' : eng.running ? '분석 중…' : eng.error ? '오류' : !hasKey() ? 'API 키 없음' : '대기 중';
+  $('#btnEngine').textContent = eng.on ? '엔진 끄기' : '엔진 켜기';
+  const notes = [];
+  if (!hasKey()) notes.push('<div class="note warn">API 키가 없습니다. 왼쪽 [AI 연결]에서 API 키를 입력해야 코칭이 동작합니다.</div>');
+  if (location.protocol === 'file:' && !helperOn()) notes.push('<div class="note warn">파일을 직접 연 상태(file://)에서는 코칭AI가 참고자료 화면을 열 수 없습니다. 로컬 서버 주소(예: http://localhost:5517/coach/)로 여세요.</div>');
+  const srcs = usableSources(), noNotes = srcs.filter(x => !x.notes);
+  if (helperOn() && !cfg.helper.token) notes.push('<div class="note warn">로컬 도우미가 켜져 있지만 연결 코드가 없습니다. [데이터 소스]에서 입력하세요.</div>');
+  if (!srcs.length) notes.push('<div class="note warn">연결된 참고자료가 없습니다. [데이터 소스]에서 주소를 입력하세요.</div>');
+  if (eng.learning) notes.push(`<div class="note info">${esc(eng.learning)} 화면을 학습하는 중입니다. 끝나면 사용 노트가 저장되고 코칭을 이어서 합니다.</div>`);
+  else if (noNotes.length) notes.push(`<div class="note info">사용 노트가 없는 참고자료: ${noNotes.map(x => esc(x.title)).join(', ')}. 첫 코칭 전에 AI가 화면을 직접 써 보고 노트를 만듭니다(몇 분 걸릴 수 있음). [데이터 소스]에서 미리 학습할 수도 있습니다.</div>`);
+  const noAcct = srcs.filter(x => !x.user);
+  if (noAcct.length) notes.push(`<div class="note info">로그인 계정이 없는 참고자료: ${noAcct.map(x => esc(x.title)).join(', ')}. 로그인이 필요한 화면이면 [데이터 소스]에서 아이디·비밀번호를 입력하세요.</div>`);
+  if (eng.error) notes.push(`<div class="note warn">마지막 오류: ${esc(eng.error)}</div>`);
+  if (!notes.length) notes.push(`<div class="note info">상담대화 화면(chat/index.html)을 같은 브라우저의 다른 탭에서 열고 대화를 입력하세요. 반응 시점: ${esc($('#gTrigger').selectedOptions[0].text)}</div>`);
+  $('#setupNote').innerHTML = notes.join('');
+}
+function renderMonitor() {
+  const chat = chatState();
+  const ms = chat.msgs;
+  $('#convoMeta').textContent = chat.call ? `상담 중 · ${ms.filter(m => m.role !== 'sys').length}개 발화` : '통화 대기';
+  $('#convo').innerHTML = ms.length ? ms.map(m => m.role === 'sys' ? `<div class="s">— ${esc(m.text)} —</div>`
+    : `<div class="${m.role === 'cust' ? 'c' : 'a'}"><b>${m.role === 'cust' ? '고객' : '상담사'}</b> ${esc(m.text)}</div>`).join('') : '<span class="help">대화가 없습니다.</span>';
+  $('#convo').scrollTop = 1e9;
+  const cards = out().cards.filter(c => c.callId === eng.callId);
+  $('#cardMeta').textContent = cards.length ? `${cards.length}장` : '';
+  $('#sentCards').innerHTML = cards.length ? cards.slice().reverse().map(c => `<div class="card ${esc(c.level)}"><small>${hms(c.t)} · ${esc(c.type)}</small><b>${esc(c.title)}</b>${esc(c.body)}<br><small>출처: ${esc(c.source)}</small></div>`).join('') : '<span class="help">아직 보낸 카드가 없습니다.</span>';
+  $('#stCust').textContent = eng.custLabel || '아직 식별되지 않음';
+  const logs = load(K.log, []);
+  $('#stLast').innerHTML = logs[0] ? `${hms(logs[0].t)} · ${logs[0].ok ? `<span class="pill ok">성공</span> 카드 ${logs[0].cards.length}장 · ${(logs[0].ms / 1000).toFixed(1)}초` : `<span class="pill bad">실패</span> ${esc(logs[0].error)}`}` : '-';
+}
+function logRun(r) {
+  const logs = load(K.log, []);
+  logs.unshift(Object.assign({ t: Date.now(), model: modelName(), ms: 0, inTok: 0, outTok: 0, toolCalls: [], cards: [] }, r));
+  store(K.log, logs.slice(0, 50));
+  renderLog(); renderMonitor();
+}
+function renderLog() {
+  const logs = load(K.log, []);
+  $('#logBody').innerHTML = logs.length ? logs.map(l => `<tr>
+    <td>${hms(l.t)}</td><td>${esc(l.reason)}</td><td>${esc(l.model.replace('claude-', ''))}</td><td>${(l.ms / 1000).toFixed(1)}초</td><td>${l.inTok} / ${l.outTok}</td>
+    <td class="mono">${esc(l.toolCalls.join('\n')) || '-'}</td>
+    <td>${l.cards.length ? `<details><summary>${l.cards.length}장</summary>${l.cards.map(c => `<div class="mono">[${esc(c.type)}] ${esc(c.title)}\n${esc(c.body)}</div>`).join('')}</details>` : '0'}</td>
+    <td class="${l.ok ? '' : 'err'}">${l.ok ? '성공' : esc(l.error)}</td></tr>`).join('') : '<tr><td colspan="8" class="help">기록이 없습니다.</td></tr>';
+}
+
+/* ---------- 지침 화면 ---------- */
+function renderGuide() {
+  $('#gSystem').value = cfg.system; $('#gRules').value = cfg.rules;
+  $('#gTrigger').value = cfg.trigger; $('#gMax').value = cfg.maxCards; $('#gDebounce').value = cfg.debounce;
+  $('#gTypes').innerHTML = cfg.types.map((t, i) => `<div class="type-row" data-i="${i}">
+    <input type="checkbox" ${t.on ? 'checked' : ''} data-f="on" title="사용">
+    <input value="${esc(t.name)}" data-f="name" placeholder="종류 이름">
+    <input value="${esc(t.desc)}" data-f="desc" placeholder="이 카드에 담을 내용">
+    <select data-f="level"><option value="normal">파랑(일반)</option><option value="info">초록(정보)</option><option value="warn">분홍(주의)</option></select>
+    <button data-del="${i}" title="삭제">✕</button></div>`).join('');
+  $$('#gTypes .type-row').forEach(r => { r.querySelector('[data-f=level]').value = cfg.types[r.dataset.i].level; });
+}
+function readGuide() {
+  const types = $$('#gTypes .type-row').map(r => ({
+    on: r.querySelector('[data-f=on]').checked, name: r.querySelector('[data-f=name]').value.trim(),
+    desc: r.querySelector('[data-f=desc]').value.trim(), level: r.querySelector('[data-f=level]').value,
+  })).filter(t => t.name);
+  return { system: $('#gSystem').value.trim(), rules: $('#gRules').value.trim(), types, trigger: $('#gTrigger').value,
+    maxCards: Math.min(6, Math.max(1, Number($('#gMax').value) || 3)), debounce: Math.min(10, Math.max(0, Number($('#gDebounce').value) || 0)) };
+}
+$('#gTypes').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (!d) return; Object.assign(cfg, readGuide()); cfg.types.splice(Number(d.dataset.del), 1); renderGuide(); });
+$('#btnAddType').onclick = () => { Object.assign(cfg, readGuide()); cfg.types.push({ on: true, name: '', desc: '', level: 'normal' }); renderGuide(); $$('#gTypes [data-f=name]').pop().focus(); };
+$('#btnGuideSave').onclick = () => {
+  const g = readGuide();
+  if (!g.system) { toast('기본 지침을 입력하세요.'); return; }
+  if (!g.types.some(t => t.on)) { toast('카드 종류를 하나 이상 켜 주세요.'); return; }
+  Object.assign(cfg, g); saveCfg(); renderGuide(); renderEngine(); toast('지침을 저장했습니다. 다음 코칭부터 적용됩니다.');
+};
+$('#btnGuideReset').onclick = () => {
+  if (!confirm('코칭 지침을 기본값으로 되돌릴까요? (API 키와 모델 설정은 유지됩니다)')) return;
+  ['system', 'rules', 'trigger', 'maxCards', 'debounce'].forEach(k => { cfg[k] = DEFAULT_CFG[k]; });
+  cfg.types = JSON.parse(JSON.stringify(DEFAULT_CFG.types)); saveCfg(); renderGuide(); toast('기본값으로 복원했습니다.');
+};
+
+/* ---------- AI 연결 화면 ---------- */
+let connDraft = null, connKind = null;   // 저장 전 입력값 (제공사를 바꿔도 입력이 남도록)
+function readConnForm() {
+  if (!connKind) return;
+  Object.assign(connDraft[connKind], { apiKey: $('#cKey').value.trim(), model: $('#cModel').value.trim(), baseUrl: $('#cBase').value.trim(),
+    rpm: Math.min(1000, Math.max(0, Math.floor(Number($('#cRpm').value) || 0))), retry: $('#cRetry').checked });
+}
+const RPM_HELP = {
+  gemini: '0이면 제한 없음. 무료 등급은 모델마다 분당 한도가 있습니다(예: 3.5 Flash Lite 15회). AI Studio의 [비율 제한] 화면에서 확인하고, 한도보다 조금 낮게 두세요. 화면 학습은 한 번에 수십 번 호출합니다.',
+  claude: '0이면 제한 없음. 계정 등급의 분당 한도(Console의 Limits)보다 낮게 두면 한도 초과를 피할 수 있습니다.',
+  openai: '0이면 제한 없음. 사내 게이트웨이나 로컬 모델에 분당 한도가 있으면 그보다 낮게 두세요.',
+};
+setInterval(() => { const el = $('#cRateNow'); if (el && connKind) { const n = recentCalls(connKind).length; el.textContent = `최근 1분 호출 ${n}회`; } }, 1000);
+function showConnFor(kind) {
+  const P = PROVIDERS[kind], d = connDraft[kind]; connKind = kind;
+  $('#cProvider').value = kind;
+  $('#cKey').value = d.apiKey; $('#cKey').placeholder = P.keyPh; $('#keyHelp').textContent = P.keyHelp;
+  $('#cModel').value = d.model; $('#modelHelp').textContent = P.modelHelp;
+  $('#cModelList').innerHTML = P.models.map(m => `<option value="${esc(m)}">`).join('');
+  $('#cBase').value = d.baseUrl; $('#rowBase').style.display = kind === 'claude' ? 'none' : '';
+  $('#baseHelp').textContent = kind === 'gemini' ? '보통 바꿀 필요가 없습니다.' : '예: https://api.openai.com/v1 · 사내 게이트웨이 주소 · http://localhost:11434/v1 (Ollama)';
+  $('#rowEffort').style.display = kind === 'claude' ? '' : 'none';
+  $('#cRpm').value = d.rpm ?? 0; $('#cRetry').checked = d.retry !== false; $('#rpmHelp').textContent = RPM_HELP[kind];
+  $('#cStatus').innerHTML = '<span class="pill">확인 전</span>';
+}
+function renderConn() {
+  connDraft = JSON.parse(JSON.stringify(cfg.prov)); connKind = null;
+  $('#cProvider').innerHTML = Object.entries(PROVIDERS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('');
+  $('#cEffort').value = cfg.effort;
+  showConnFor(cfg.provider);
+}
+$('#cProvider').onchange = () => { readConnForm(); showConnFor($('#cProvider').value); };
+$('#btnConnSave').onclick = () => {
+  readConnForm();
+  cfg.provider = connKind; cfg.prov = JSON.parse(JSON.stringify(connDraft)); cfg.effort = $('#cEffort').value;
+  saveCfg(); heartbeat(); renderEngine(); toast(`AI 연결 설정을 저장했습니다. (${PROVIDERS[cfg.provider].label})`);
+};
+$('#btnModels').onclick = async () => {
+  readConnForm(); const kind = connKind, a = connDraft[kind];
+  if (!keyOk(kind, a)) { $('#modelHelp').textContent = 'API 키를 먼저 입력하세요.'; return; }
+  $('#modelHelp').textContent = '모델 목록을 불러오는 중…';
+  try {
+    const list = await listModels(kind, a);
+    $('#cModelList').innerHTML = list.map(m => `<option value="${esc(m)}">`).join('');
+    $('#modelHelp').textContent = `${list.length}개 모델을 찾았습니다. 모델 칸을 클릭하면 목록에서 고를 수 있습니다.`;
+  } catch (err) { $('#modelHelp').textContent = '불러오지 못했습니다: ' + apiErrMsg(err); }
+};
+$('#btnTest').onclick = async () => {
+  readConnForm(); const kind = connKind, a = connDraft[kind], st = $('#cStatus');
+  if (!keyOk(kind, a)) { st.innerHTML = '<span class="pill bad">API 키를 입력하세요</span>'; return; }
+  st.innerHTML = '<span class="pill">확인 중…</span>';
+  const t0 = Date.now();
+  try {
+    const sess = await makeSession({ kind, a, system: '연결 확인용 요청입니다.', userText: '"연결 성공"이라고만 답하세요.', effort: 'low', tools: [], maxTokens: 1024, retry: false });
+    const r = await sess.step();
+    st.innerHTML = `<span class="pill ok">연결 성공</span> ${esc(a.model)} · ${((Date.now() - t0) / 1000).toFixed(1)}초 · 응답: ${esc(r.text.trim().slice(0, 40))}`;
+  } catch (err) { st.innerHTML = `<span class="pill bad">연결 실패</span> ${esc(apiErrMsg(err))}`; }
+};
+
+/* ---------- 데이터 소스 화면 ---------- */
+const notesMeta = x => x.notes ? `${new Date(x.notesAt).toLocaleString('ko-KR')} 저장 · ${x.notes.length}자` : '없음';
+function renderSource() {
+  $('#srcList').innerHTML = cfg.sources.map(x => `<div class="panel src-panel" data-id="${esc(x.id)}">
+    <h3><input class="src-title" data-f="title" value="${esc(x.title)}" placeholder="참고자료 이름"><span class="src-id">ID ${esc(x.id)}</span>
+      <span class="pill src-st">${srcUrl(x) ? '확인 전' : '주소 없음'}</span><button class="btn danger del" data-do="del">삭제</button></h3>
+    <div class="row"><label>주소</label><div><input data-f="url" style="width:100%" value="${esc(x.url)}" placeholder="예: http://localhost:5517/index.html">
+      <div class="help">코칭AI에게는 이 주소와 로그인 계정만 알려 줍니다. 비워 두면 이 자료는 쓰지 않습니다.</div></div></div>
+    <div class="row"><label>로그인 아이디</label><div><input data-f="user" value="${esc(x.user)}" autocomplete="off" spellcheck="false" placeholder="로그인이 필요 없으면 비워 두세요" style="width:100%"></div></div>
+    <div class="row"><label>로그인 비밀번호</label><div class="pw-wrap"><input data-f="pass" type="password" value="${esc(x.pass)}" autocomplete="new-password" spellcheck="false"><button class="btn" data-do="pwToggle">보기</button></div></div>
+    <div class="help src-detail" style="margin:-2px 0 10px 164px"></div>
+    <details ${x.notes ? '' : 'open'}><summary>사용 노트 <small class="notes-meta">${notesMeta(x)}</small></summary>
+      <div class="help" style="margin:6px 0">AI가 화면을 직접 써 보고 정리한 사용법입니다. 코칭할 때마다 참고합니다. 노트가 없으면 첫 코칭 전에 자동으로 학습합니다. 직접 고쳐도 됩니다.</div>
+      <textarea data-f="notes" rows="10" class="mono" placeholder="아직 학습하지 않았습니다.">${esc(x.notes)}</textarea></details>
+    <div class="actions"><span class="learn-prog help" style="margin-right:auto"></span>
+      <button class="btn" data-do="check">화면 열어 보기</button><button class="btn" data-do="clearNotes">노트 지우기</button>
+      <button class="btn" data-do="learn">화면 학습 실행</button><button class="btn primary" data-do="save">저장</button></div>
+  </div>`).join('');
+}
+function renderSourceNotes(id) {
+  const x = srcById(id), p = document.querySelector(`.src-panel[data-id="${id}"]`); if (!x || !p) return;
+  p.querySelector('[data-f=notes]').value = x.notes; p.querySelector('.notes-meta').textContent = notesMeta(x);
+}
+function readSourcePanel(p) { const v = f => p.querySelector(`[data-f=${f}]`).value; return { title: v('title').trim(), url: v('url').trim(), user: v('user').trim(), pass: v('pass'), notes: v('notes').trim() }; }
+function checkSource(id) {
+  const x = srcById(id), p = document.querySelector(`.src-panel[data-id="${id}"]`); if (!x || !p) return;
+  const pill = p.querySelector('.src-st'), det = p.querySelector('.src-detail');
+  if (!srcUrl(x)) { pill.className = 'pill src-st'; pill.textContent = '주소 없음'; det.textContent = ''; return; }
+  pill.className = 'pill src-st'; pill.textContent = '여는 중…';
+  if (helperOn()) {
+    helperCall('/tool', { name: 'check', input: {}, source: helperSource(x) }).then(r => {
+      if (r.error) { pill.className = 'pill src-st bad'; pill.textContent = '열 수 없음'; det.textContent = r.error; return; }
+      pill.className = 'pill src-st ok'; pill.textContent = '열림 (도우미)';
+      det.textContent = `화면 제목 "${r.title}" · ${r.login ? (x.user ? '로그인 화면이 보입니다. 코칭AI가 저장된 계정으로 로그인합니다.' : '로그인 화면이 보입니다. 아이디·비밀번호를 입력해 두세요.') : '로그인 화면 없이 열립니다(이미 로그인된 상태이거나 로그인이 필요 없는 화면).'}`;
+    });
+    return;
+  }
+  openWindow(x, true).then(async () => {
+    const w = await curWindow(x);
+    const login = [...w.document.querySelectorAll('input[type=password]')].some(el => isShown(el, w));
+    pill.className = 'pill src-st ok'; pill.textContent = '열림';
+    det.textContent = `화면 제목 "${w.document.title}" · ${login ? (x.user ? '로그인 화면이 보입니다. 코칭AI가 저장된 계정으로 로그인합니다.' : '로그인 화면이 보입니다. 아이디·비밀번호를 입력해 두세요.') : '로그인 화면 없이 열립니다(이미 로그인된 상태이거나 로그인이 필요 없는 화면).'}`;
+  }).catch(e => { pill.className = 'pill src-st bad'; pill.textContent = '열 수 없음'; det.textContent = e.message; });
+}
+$('#srcList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  const p = b.closest('.src-panel'), id = p.dataset.id, x = srcById(id), act = b.dataset.do;
+  if (act === 'pwToggle') { const i = p.querySelector('[data-f=pass]'); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? '보기' : '숨기기'; return; }
+  if (act === 'check') { checkSource(id); return; }
+  if (act === 'del') {
+    if (!confirm(`"${x.title}"을(를) 삭제할까요? 저장된 계정과 사용 노트도 함께 지워집니다.`)) return;
+    cfg.sources = cfg.sources.filter(s => s.id !== id); closeFrame(id); saveCfg(); renderSource(); renderEngine(); toast('삭제했습니다.'); return;
+  }
+  if (act === 'clearNotes') {
+    if (!confirm('사용 노트를 지울까요? 다음 코칭 전에 다시 학습합니다.')) return;
+    x.notes = ''; x.notesAt = 0; learnFailed.delete(id); saveCfg(); renderSourceNotes(id); renderEngine(); return;
+  }
+  if (act === 'save' || act === 'learn') {
+    const v = readSourcePanel(p);
+    if (v.url) { try { new URL(v.url, location.href); } catch (err) { toast('주소 형식이 올바르지 않습니다.'); return; } }
+    const urlChanged = v.url !== x.url, acctChanged = v.user !== x.user || v.pass !== x.pass;
+    if (urlChanged && x.notes && v.notes === x.notes && confirm('주소가 바뀌었습니다. 이전 주소로 학습한 사용 노트를 지울까요?')) v.notes = '';
+    if (v.notes !== x.notes) x.notesAt = v.notes ? Date.now() : 0;
+    Object.assign(x, v, { title: v.title || x.title });
+    if (urlChanged || acctChanged) { closeFrame(id); learnFailed.delete(id); }
+    saveCfg(); renderSourceNotes(id); p.querySelector('.src-title').value = x.title; renderEngine();
+    if (act === 'save') { toast(`${x.title} 설정을 저장했습니다.`); checkSource(id); return; }
+    if (!hasKey()) { toast('API 키를 먼저 입력하세요.'); return; }
+    if (!srcUrl(x)) { toast('주소를 먼저 입력하세요.'); return; }
+    if (eng.running || eng.learning) { toast('지금 실행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
+    b.disabled = true;
+    try { const ok = await learnSource(id, '수동 학습'); toast(ok ? `${x.title} 사용 노트를 저장했습니다.` : '학습에 실패했습니다. 실행 기록을 확인하세요.'); }
+    finally { b.disabled = false; }
+  }
+});
+function renderHelper() {
+  $('#hlpOn').checked = cfg.helper.on; $('#hlpUrl').value = cfg.helper.url; $('#hlpToken').value = cfg.helper.token;
+}
+async function checkHelper() {
+  const st = $('#hlpSt'), det = $('#hlpDetail');
+  if (!cfg.helper.on) { st.className = 'pill'; st.textContent = '꺼짐'; det.textContent = ''; return false; }
+  st.className = 'pill'; st.textContent = '확인 중…';
+  const r = await helperCall('/health', {}, 5000);
+  if (r.error || !r.ok) { st.className = 'pill bad'; st.textContent = '연결 안 됨'; det.textContent = r.error || '응답이 올바르지 않습니다.'; return false; }
+  st.className = 'pill ok'; st.textContent = '연결됨';
+  det.textContent = `도우미 ${r.version} · 브라우저 ${r.browser} · 별도 창 ${r.show ? '화면에 보임' : '숨김'}`;
+  return true;
+}
+$('#btnHlpTokShow').onclick = e => { const i = $('#hlpToken'); i.type = i.type === 'password' ? 'text' : 'password'; e.target.textContent = i.type === 'password' ? '보기' : '숨기기'; };
+const readHelperForm = () => ({ on: $('#hlpOn').checked, url: $('#hlpUrl').value.trim() || DEFAULT_CFG.helper.url, token: $('#hlpToken').value.trim() });
+$('#btnHlpCheck').onclick = async () => { const keep = cfg.helper; cfg.helper = readHelperForm(); cfg.helper.on = true; const ok = await checkHelper(); cfg.helper = keep; if (!keep.on && ok) $('#hlpDetail').textContent += ' · [저장]하면 사용합니다.'; };
+$('#btnHlpSave').onclick = async () => {
+  const v = readHelperForm();
+  try { new URL(v.url); } catch (e) { toast('도우미 주소 형식이 올바르지 않습니다.'); return; }
+  const changed = v.on !== cfg.helper.on;
+  if (changed) Object.keys(frames).forEach(id => { frames[id].el.remove(); delete frames[id]; });   // 방식이 바뀌면 열려 있던 창은 닫음
+  cfg.helper = v; saveCfg(); renderEngine();
+  toast(v.on ? '로컬 도우미를 사용합니다.' : '로컬 도우미를 껐습니다. 이 페이지 안의 창을 씁니다.');
+  await checkHelper(); cfg.sources.forEach(x => checkSource(x.id));
+};
+$('#btnSrcAdd').onclick = () => {
+  const n = Math.max(0, ...cfg.sources.map(s => Number(String(s.id).replace(/\D/g, '')) || 0)) + 1;
+  cfg.sources.push(newSource('S' + n, '참고자료' + (cfg.sources.length + 1)));
+  saveCfg(); renderSource();
+  const p = [...$$('.src-panel')].pop(); p.scrollIntoView({ behavior: 'smooth' }); p.querySelector('[data-f=url]').focus();
+};
+
+/* ---------- 버튼 ---------- */
+$('#btnEngine').onclick = () => {
+  eng.on = !eng.on; eng.error = '';
+  if (eng.on) { resetCall(chatState().call ? chatState().call.id : eng.callId, false); toast(hasKey() ? '코칭 엔진을 켰습니다.' : '엔진을 켰지만 API 키가 없습니다.'); }
+  heartbeat(); renderEngine();
+};
+$('#btnRunNow').onclick = () => { if (!hasKey()) { toast('API 키를 먼저 입력하세요.'); return; } coach('수동 실행'); };
+$('#btnResetCall').onclick = () => { resetCall(eng.callId, true); renderMonitor(); toast('현재 상담의 코칭 상태를 초기화했습니다.'); };
+$('#btnLogClear').onclick = () => { store(K.log, []); renderLog(); renderMonitor(); };
+
+/* ---------- 시작 ---------- */
+eng.on = true;
+resetCall(chatState().call ? chatState().call.id : null, false);
+renderGuide(); renderConn(); renderSource(); renderEngine(); renderMonitor(); renderLog(); heartbeat();
+</script>
+</body>
+</html>
